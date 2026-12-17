@@ -1,6 +1,6 @@
 # VIVA+ Saúde — API (backend)
 
-Backend da plataforma VIVA+ Saúde, feito em **Java 25, Spring Boot 4.2 (Spring Framework 7, Spring Security 7, Hibernate 7), PostgreSQL 16 + PostGIS e Flyway**. Roda localmente e não depende de nenhum serviço externo.
+Backend da plataforma VIVA+ Saúde, feito em **Java 25, Spring Boot 4.2 (Spring Framework 7, Spring Security 7, Hibernate 7), PostgreSQL 16 + PostGIS e Flyway**. Roda localmente. O único serviço externo é opcional: os dados oficiais da Rede SUS (CNES e IBGE), descritos em [Rede SUS com dados oficiais](#rede-sus-com-dados-oficiais).
 
 ## Como rodar
 
@@ -30,7 +30,7 @@ mvn spring-boot:run               # perfil "local" por padrão (com dados de dem
 | joao.pereira@exemplo.com | PACIENTE | Sem autorização: Dra. Ana recebe 403 |
 | ana.ribeiro@exemplo.gov.br | PROFISSIONAL_SAUDE | |
 | carlos.mendes@exemplo.gov.br | PROFISSIONAL_SAUDE | Sem pacientes: serve para testar transferências |
-| roberto.campos@exemplo.gov.br | GESTOR | Pode transferir pacientes entre profissionais |
+| roberto.campos@exemplo.gov.br | GESTOR | Transfere pacientes entre profissionais e atualiza os dados de contato deles |
 | camila.souza@exemplo.gov.br | ADMIN | |
 
 ```bash
@@ -56,8 +56,8 @@ mvn test
 ```
 
 - **Testes de unidade** (JUnit 5 + Mockito) rodam sem banco.
-- **Testes de integração** (`ApiIntegrationTest`, `AuthFlowIntegrationTest`, `AuthorizationIntegrationTest`, `HealthRecordIntegrationTest`) sobem a aplicação inteira contra um PostGIS em container (Testcontainers 2), compartilhando um único contêiner e contexto. Sem Docker disponível, são **pulados automaticamente**.
-- Hoje são 123 testes. Os do prontuário cobrem acesso em todas as categorias, origem e verificação, tipos de medicamento, filtros, paginação e documentos. Os de autenticação e autorização cobrem: cadastro (perfil forçado a PACIENTE, duplicidade, validação de CPF/e-mail/senha), login e bloqueio por tentativas, rotação de refresh token e detecção de reuso, logout imediato (inclusive em todos os dispositivos), recuperação e troca de senha, tokens forjados ou sem sessão, acesso de paciente a outro paciente, profissional com e sem autorização, gestor e admin sem acesso a dados de paciente, endpoints de admin e indicadores, e ausência de senhas/tokens nas respostas e nos logs.
+- **Testes de integração** (`ApiIntegrationTest`, `AuthFlowIntegrationTest`, `AuthorizationIntegrationTest`, `HealthRecordIntegrationTest`, `OfficialDataIntegrationTest`) sobem a aplicação inteira contra um PostGIS em container (Testcontainers 2), compartilhando um único contêiner e contexto. Sem Docker disponível, são **pulados automaticamente**.
+- Hoje são 157 testes. `OfficialDataIntegrationTest` usa clientes falsos do CNES e do IBGE, sem rede; os demais rodam com `app.official-data.enabled=false`. Os do prontuário cobrem acesso em todas as categorias, origem e verificação, tipos de medicamento, filtros, paginação e documentos. Os de autenticação e autorização cobrem: cadastro (perfil forçado a PACIENTE, duplicidade, validação de CPF/e-mail/senha), login e bloqueio por tentativas, rotação de refresh token e detecção de reuso, logout imediato (inclusive em todos os dispositivos), recuperação e troca de senha, tokens forjados ou sem sessão, acesso de paciente a outro paciente, profissional com e sem autorização, gestor e admin sem acesso a dados de paciente, endpoints de admin e indicadores, e ausência de senhas/tokens nas respostas e nos logs.
 
 ## Arquitetura
 
@@ -73,7 +73,7 @@ br.vivamais.saude
 │   └── security/                SecurityConfig, JWT (emissão/validação), handlers 401/403 em JSON
 └── modules/
     ├── auth/          ✅ usuários, autenticação, sessões, perfis e administração de contas
-    ├── network/       ✅ rede pública de saúde (busca + proximidade com PostGIS)
+    ├── network/       ✅ rede pública de saúde (busca + proximidade com PostGIS; dados oficiais do CNES e malhas do IBGE)
     ├── crisis/        ✅ ajuda em crises (público, sem banco)
     ├── privacy/       ✅ auditoria e privacidade (registro imutável + "quem acessou meus dados")
     ├── patient/       ✅ cadastro do paciente, regra de acesso e autorizações de atendimento
@@ -183,7 +183,7 @@ As permissões são derivadas do perfil **no servidor** (`Role` → `Permission`
 |---|---|---|
 | PACIENTE | `PATIENT_DATA_SELF` | Ver e editar só os próprios dados; ver e revogar quem tem acesso a eles |
 | PROFISSIONAL_SAUDE | `PATIENT_DATA_AUTHORIZED`, `HEALTH_INDICATORS_READ` | Ver dados de pacientes com **autorização de atendimento ativa** (`care_access_grants`); ver as estatísticas de saúde anonimizadas |
-| GESTOR | `INDICATORS_READ`, `HEALTH_INDICATORS_READ`, `CARE_ACCESS_MANAGE` | Indicadores agregados (com supressão de grupos pequenos). Ver os pacientes ativos (só nome e idade) e quem os atende, e transferir o atendimento entre profissionais. **Não** lê dados de saúde |
+| GESTOR | `INDICATORS_READ`, `HEALTH_INDICATORS_READ`, `CARE_ACCESS_MANAGE`, `PATIENT_REGISTRATION_MANAGE` | Indicadores agregados (com supressão de grupos pequenos). Ver os pacientes ativos (só nome e idade) e quem os atende, e transferir o atendimento entre profissionais. Atualizar telefone, endereço, contato de emergência e unidade de referência do paciente (com motivo; a leitura e a alteração aparecem para o paciente). **Não** lê dados de saúde nem CPF, CNS ou e-mail |
 | ADMIN | `USERS_MANAGE`, `CARE_ACCESS_MANAGE`, `SETTINGS_READ`, `INDICATORS_READ`, `HEALTH_INDICATORS_READ` | Contas, perfis, autorizações e configurações. **Não** lê dados de saúde individuais |
 
 Autorização em três camadas: regra por URL no `SecurityConfig`, `@PreAuthorize` em cada endpoint, e `PatientAccessPolicy` nos serviços. **O id de paciente que vem do frontend nunca prova nada**: ele só diz qual paciente se quer ver; a política decide a partir do usuário do token e do banco. Negativas respondem 403 `PATIENT_ACCESS_DENIED` com a mesma mensagem exista ou não o paciente, e ficam na auditoria. Todo módulo futuro de dados de saúde deve chamar `PatientAccessPolicy.requireAccess(usuarioDoToken, patientId, ação)`.
@@ -197,6 +197,7 @@ Autorização em três camadas: regra por URL no `SecurityConfig`, `@PreAuthoriz
 | `V7__care_access_grants.sql` | Autorizações de atendimento profissional → paciente |
 | `db/seed/R__demo_users.sql` | Usuários de demonstração dos 4 perfis + autorização Dra. Ana → Marina |
 | `V11__analytics_views.sql` | Views anonimizadas para as estatísticas de saúde |
+| `V12__cnes_and_ibge.sql` | Origem da unidade (CNES ou demonstração), código do município, localização aproximada; malhas de estados e municípios do IBGE; controle de sincronização do CNES |
 
 ## Prontuário longitudinal
 
@@ -258,6 +259,7 @@ Documentação completa e testável no Swagger (`/swagger-ui.html`, botão **Aut
 | POST | `/api/v1/care-access` | GESTOR · ADMIN |
 | DELETE | `/api/v1/care-access/{grantId}` | GESTOR · ADMIN · PACIENTE dono da autorização |
 | GET | `/api/v1/care-access/patients?search=&page=&size=` | GESTOR · ADMIN (pacientes ativos, nome e idade, e quem os atende) |
+| GET · PUT | `/api/v1/care-access/patients/{id}/registration` | GESTOR (dados de contato e unidade de referência do paciente; PUT exige motivo e `expectedUpdatedAt`) |
 | GET | `/api/v1/care-access/professionals` | GESTOR · ADMIN (profissionais ativos e quantos pacientes atendem) |
 | POST | `/api/v1/care-access/transfers` | GESTOR · ADMIN (encerra a autorização do profissional de origem, se houver, e abre uma para o de destino, numa só transação) |
 | GET | `/api/v1/indicators/users` | GESTOR · ADMIN |
@@ -268,10 +270,30 @@ Documentação completa e testável no Swagger (`/swagger-ui.html`, botão **Aut
 | GET | `/api/v1/admin/settings` | ADMIN |
 | GET | `/api/v1/dev/mailbox?email=` | só perfil local (caixa de e-mail simulada) |
 | GET | `/api/v1/privacy/me/access-log` | autenticado |
-| GET | `/api/v1/health-units?name=&municipality=&type=&page=&size=` | público |
-| GET | `/api/v1/health-units/nearby?lat=&lng=&radiusKm=&type=` | público |
+| GET | `/api/v1/health-units?name=&municipality=&municipalityCode=&type=&page=&size=` | público |
+| GET | `/api/v1/health-units/nearby?lat=&lng=&radiusKm=&type=&limit=` | público |
+| GET | `/api/v1/health-units/states` · `/api/v1/health-units/states/{uf}/municipalities` | público |
 | GET | `/api/v1/health-units/{id}` | público |
 | GET | `/api/v1/crisis/contacts` · `/api/v1/crisis/guidance` | público |
+
+## Rede SUS com dados oficiais
+
+As unidades vêm do **CNES** (Cadastro Nacional de Estabelecimentos de Saúde), pela [API de Dados Abertos do Ministério da Saúde](https://apidadosabertos.saude.gov.br), e os limites de estados e municípios vêm das **malhas do IBGE**. Tudo é baixado sob demanda e guardado no PostGIS:
+
+1. `GET /health-units/nearby` descobre o estado do ponto pela malha do IBGE (baixada na primeira vez), acha os municípios que o raio alcança e sincroniza os que estão sem dados ou com mais de `refresh-after` (padrão 7 dias). A busca em si é feita no banco com `ST_DWithin`.
+2. `GET /health-units?municipalityCode=` (código IBGE de 7 dígitos) sincroniza aquele município e lista as unidades.
+3. A sincronização busca UBS (tipos 1 e 2), CAPS (70), UPA e pronto-socorro (73, 20) e hospitais (5, 7, 15, 21, 62) ativos, em paralelo, e fica só com os que atendem pelo SUS ou são públicos. CAPS AD e CAPS IJ são reconhecidos pelo nome.
+4. Se o CNES estiver fora do ar, a API devolve o que já tem; sem nada guardado, responde 503 `OFFICIAL_DATA_UNAVAILABLE`.
+
+**Localização aproximada:** muitas unidades do CNES têm uma coordenada genérica da cidade ou ficam fora do município. A API marca `locationApproximate=true` quando 6 ou mais unidades de bairros diferentes estão a menos de 400 m umas das outras, ou quando o ponto fica a mais de 2 km do limite do município. Essas unidades não entram na busca por proximidade; aparecem na lista do município, com o endereço.
+
+**LGPD:** a localização da pessoa só é usada na consulta ao banco: não é gravada nem registrada em log. Ao Ministério da Saúde e ao IBGE vão apenas códigos de município e de estado. E-mail e CNPJ do estabelecimento, que o CNES devolve, não são guardados.
+
+| Variável | Padrão | O quê |
+|---|---|---|
+| `OFFICIAL_DATA_ENABLED` | `true` | `false` volta às unidades de demonstração, sem chamadas externas |
+
+Com os dados oficiais ligados, as unidades de demonstração do seed ficam fora das buscas. Outras opções em `app.official-data` no `application.yml` (URLs, prazo de atualização, tempo limite, chamadas simultâneas).
 
 ## Próximos passos sugeridos
 

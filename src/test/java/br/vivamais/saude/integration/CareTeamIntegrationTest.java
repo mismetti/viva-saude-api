@@ -91,6 +91,69 @@ class CareTeamIntegrationTest extends IntegrationTestSupport {
         assertThat(events).isEqualTo(3);
     }
 
+    @Test
+    void onlyTheManagerEditsContactDataAndThePatientSeesIt() throws Exception {
+        String email = registerPatient();
+        Session patient = login(email, "Senha@2026");
+        String patientId = patient.user().path("id").asString();
+        String path = "/api/v1/care-access/patients/" + patientId + "/registration";
+
+        // Profissional, admin e o próprio paciente não usam esta rota.
+        for (String who : new String[]{ANA, CAMILA}) {
+            String token = login(who, DEMO_PASSWORD).accessToken();
+            assertThat(get(path, token).status()).as(who).isEqualTo(403);
+            assertThat(put(path, registration(null, "Mudança"), token).status()).as(who).isEqualTo(403);
+        }
+        assertThat(get(path, patient.accessToken()).status()).isEqualTo(403);
+
+        String gestor = login(ROBERTO, DEMO_PASSWORD).accessToken();
+        Res read = get(path, gestor);
+        assertThat(read.status()).as(read.raw()).isEqualTo(200);
+        // Nada de CPF, CNS, e-mail ou nascimento na visão da gestão.
+        assertThat(read.raw()).doesNotContain("cpf", "cns", "@exemplo", "birthDate", "email");
+
+        assertThat(put(path, registration(null, " "), gestor).status()).isEqualTo(400);
+
+        Res saved = put(path, registration(null, "Paciente mudou de bairro"), gestor);
+        assertThat(saved.status()).as(saved.raw()).isEqualTo(200);
+        assertThat(saved.data().path("phone").asString()).isEqualTo("81955554444");
+        assertThat(saved.data().path("referenceUnit").path("name").asString()).isEqualTo("UBS Vila Nova");
+        assertThat(saved.data().path("emergencyContact").path("name").asString()).isEqualTo("Rita Souza");
+        String version = saved.data().path("updatedAt").asString();
+
+        // Quem salva com a versão antiga recebe 409.
+        Res stale = put(path, registration(null, "Outra alteração"), gestor);
+        assertThat(stale.status()).as(stale.raw()).isEqualTo(409);
+        assertThat(stale.errorCode()).isEqualTo("REGISTRATION_CHANGED");
+        assertThat(put(path, registration(version, "Mesmo conteúdo"), gestor).status()).isEqualTo(200);
+
+        // O paciente vê os dados novos no próprio cadastro e a alteração em quem acessou seus dados.
+        JsonNode own = get("/api/v1/patients/me/profile", patient.accessToken()).data();
+        assertThat(own.path("phone").asString()).isEqualTo("81955554444");
+        assertThat(own.path("referenceUnit").path("name").asString()).isEqualTo("UBS Vila Nova");
+        assertThat(get("/api/v1/privacy/me/access-log", patient.accessToken()).raw())
+                .contains("PATIENT_REGISTRATION_UPDATED", "READ_PATIENT_REGISTRATION");
+
+        // A auditoria guarda os campos e o motivo, nunca os valores. Salvar sem mudança não gera evento.
+        String details = jdbc.queryForObject("""
+                select string_agg(details::text, '|') from audit_events where subject_user_id = ?::uuid
+                  and action = 'PATIENT_REGISTRATION_UPDATED'""", String.class, patientId);
+        assertThat(details).contains("phone", "address", "emergencyContact", "referenceUnit", "Paciente mudou de bairro")
+                .doesNotContain("81955554444", "Rua das Flores", "Rita Souza", "Mesmo conteúdo");
+    }
+
+    private static Map<String, Object> registration(String expectedUpdatedAt, String reason) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("phone", "(81) 95555-4444");
+        body.put("address", Map.of("street", "Rua das Flores", "number", "12", "city", "Recife", "state", "pe",
+                "zipCode", "50000-000"));
+        body.put("emergencyContact", Map.of("name", "Rita Souza", "relationship", "Mãe", "phone", "81944443333"));
+        body.put("referenceUnitId", "a0000000-0000-0000-0000-000000000001");
+        body.put("expectedUpdatedAt", expectedUpdatedAt);
+        body.put("reason", reason);
+        return body;
+    }
+
     private static Map<String, Object> transfer(String patientId, String from, String to) {
         Map<String, Object> body = new HashMap<>();
         body.put("patientId", patientId);

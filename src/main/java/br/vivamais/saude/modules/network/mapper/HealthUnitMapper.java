@@ -22,6 +22,11 @@ public class HealthUnitMapper {
                 u.getOpeningHours(),
                 List.copyOf(u.getServices()),
                 u.getLatitude(),
-                u.getLongitude());
+                u.getLongitude(),
+                u.getCnes(),
+                u.getSource(),
+                u.getMunicipalityCode(),
+                u.getSourceUpdatedOn(),
+                u.isLocationApproximate());
     }
 }

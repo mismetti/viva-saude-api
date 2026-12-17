@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 import static br.vivamais.saude.modules.auth.entity.Permission.CARE_ACCESS_MANAGE;
+import static br.vivamais.saude.modules.auth.entity.Permission.PATIENT_REGISTRATION_MANAGE;
 import static br.vivamais.saude.modules.auth.entity.Permission.HEALTH_INDICATORS_READ;
 import static br.vivamais.saude.modules.auth.entity.Permission.INDICATORS_READ;
 import static br.vivamais.saude.modules.auth.entity.Permission.PATIENT_DATA_AUTHORIZED;
@@ -18,14 +19,14 @@ import static br.vivamais.saude.modules.auth.entity.Permission.USERS_MANAGE;
  *   <li>PACIENTE: somente os próprios dados.</li>
  *   <li>PROFISSIONAL_SAUDE: dados de pacientes com autorização de atendimento ativa e estatísticas anonimizadas.</li>
  *   <li>GESTOR: indicadores administrativos agregados e distribuição dos pacientes entre os profissionais
- *   (vê nome e idade do paciente e quem o atende; nenhum dado de saúde).</li>
+ *   (vê nome e idade do paciente e quem o atende) e atualização dos dados de contato do paciente; nenhum dado de saúde.</li>
  *   <li>ADMIN: usuários, autorizações de atendimento e configurações; também não lê dados de saúde.</li>
  * </ul>
  */
 public enum Role {
     PACIENTE(EnumSet.of(PATIENT_DATA_SELF)),
     PROFISSIONAL_SAUDE(EnumSet.of(PATIENT_DATA_AUTHORIZED, HEALTH_INDICATORS_READ)),
-    GESTOR(EnumSet.of(INDICATORS_READ, HEALTH_INDICATORS_READ, CARE_ACCESS_MANAGE)),
+    GESTOR(EnumSet.of(INDICATORS_READ, HEALTH_INDICATORS_READ, CARE_ACCESS_MANAGE, PATIENT_REGISTRATION_MANAGE)),
     ADMIN(EnumSet.of(USERS_MANAGE, CARE_ACCESS_MANAGE, SETTINGS_READ, INDICATORS_READ, HEALTH_INDICATORS_READ));
 
     private final Set<Permission> permissions;

@@ -26,9 +26,11 @@ public interface HealthUnitRepository extends JpaRepository<HealthUnit, UUID>, J
              WHERE h.active
                AND ST_DWithin(h.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)
                AND (CAST(:type AS varchar) IS NULL OR h.unit_type = CAST(:type AS varchar))
+               AND (:includeDemo OR h.source <> 'DEMONSTRACAO')
+               AND NOT h.location_approximate
              ORDER BY distanceMeters
              LIMIT :limit
             """, nativeQuery = true)
     List<NearbyRow> findNearby(@Param("lat") double lat, @Param("lng") double lng, @Param("radius") double radiusMeters,
-                               @Param("type") String type, @Param("limit") int limit);
+                               @Param("type") String type, @Param("includeDemo") boolean includeDemo, @Param("limit") int limit);
 }

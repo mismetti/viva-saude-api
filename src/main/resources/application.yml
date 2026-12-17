@@ -108,6 +108,16 @@ app:
     min-group-size: ${PRIVACY_MIN_GROUP_SIZE:10}
     # Pimenta usada para gerar hash do IP no log de auditoria (o IP puro nunca é guardado).
     audit-ip-pepper: ${AUDIT_IP_PEPPER:}
+  official-data:
+    # Rede SUS com dados oficiais: CNES (Ministério da Saúde) e malhas/nomes de municípios (IBGE).
+    # Só o código do município sai daqui; a localização de quem busca nunca é enviada a terceiros.
+    enabled: ${OFFICIAL_DATA_ENABLED:true}
+    cnes-base-url: ${CNES_BASE_URL:https://apidadosabertos.saude.gov.br}
+    ibge-base-url: ${IBGE_BASE_URL:https://servicodados.ibge.gov.br}
+    refresh-after: ${CNES_REFRESH_AFTER:P7D}
+    timeout: ${OFFICIAL_DATA_TIMEOUT:PT20S}
+    max-concurrent-calls: ${CNES_MAX_CONCURRENT_CALLS:6}
+    nearby-municipalities: ${CNES_NEARBY_MUNICIPALITIES:6}
 
 ---
 # Perfil local: dados de demonstração (usuários e unidades fictícias).

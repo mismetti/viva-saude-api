@@ -30,7 +30,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>BCrypt com custo 4 só aqui, para os testes não ficarem lentos.</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "app.security.password.bcrypt-strength=4")
+        properties = {"app.security.password.bcrypt-strength=4",
+                // Sem internet nos testes: CNES e IBGE desligados (há um teste próprio com clientes falsos).
+                "app.official-data.enabled=false"})
 @ActiveProfiles("local")
 @Testcontainers(disabledWithoutDocker = true)
 abstract class IntegrationTestSupport {

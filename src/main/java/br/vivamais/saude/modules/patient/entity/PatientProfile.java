@@ -6,6 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 /** Complemento cadastral do paciente. Nome, nascimento, CPF, telefone e e-mail ficam na conta (users), sem duplicar. */
@@ -66,7 +67,8 @@ public class PatientProfile {
     public void update(String cns, UUID referenceUnitId, Instant now) {
         this.cns = cns;
         this.referenceUnitId = referenceUnitId;
-        this.updatedAt = now;
+        // Mesma precisão do banco (microssegundos): o valor devolvido serve de versão para o próximo salvamento.
+        this.updatedAt = now.truncatedTo(ChronoUnit.MICROS);
     }
 
     public void updateAddress(String street, String number, String complement, String district, String city, String state,

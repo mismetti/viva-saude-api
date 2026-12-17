@@ -72,10 +72,10 @@ class ApiIntegrationTest extends IntegrationTestSupport {
     @Test
     void nearbyUsesPostgisAndSortsByDistance() throws Exception {
         Res r = get("/api/v1/health-units/nearby?lat=-8.0476&lng=-34.877&radiusKm=3", null);
-        JsonNode first = r.data().get(0);
+        JsonNode first = r.data().path("items").get(0);
         assertThat(first.path("unit").path("name").asString()).isEqualTo("UBS Vila Nova");
         assertThat(first.path("distanceMeters").asLong()).isZero();
-        assertThat(r.data().size()).isEqualTo(3);
+        assertThat(r.data().path("items").size()).isEqualTo(3);
     }
 
     @Test

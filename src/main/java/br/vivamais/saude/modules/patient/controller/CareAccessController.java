@@ -8,6 +8,9 @@ import br.vivamais.saude.modules.patient.dto.PatientDtos.TransferCareRequest;
 import br.vivamais.saude.modules.patient.dto.PatientDtos.TransferCareResponse;
 import br.vivamais.saude.modules.patient.service.CareAccessService;
 import br.vivamais.saude.modules.patient.service.CareTeamService;
+import br.vivamais.saude.modules.patient.service.PatientRegistrationService;
+import br.vivamais.saude.modules.patient.dto.PatientProfileDtos.PatientRegistrationResponse;
+import br.vivamais.saude.modules.patient.dto.PatientProfileDtos.UpdatePatientRegistrationRequest;
 import br.vivamais.saude.shared.api.PageResponse;
 import br.vivamais.saude.shared.api.ApiResponse;
 import br.vivamais.saude.shared.config.OpenApiConfig;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -44,10 +48,12 @@ public class CareAccessController {
 
     private final CareAccessService service;
     private final CareTeamService team;
+    private final PatientRegistrationService registrations;
 
-    public CareAccessController(CareAccessService service, CareTeamService team) {
+    public CareAccessController(CareAccessService service, CareTeamService team, PatientRegistrationService registrations) {
         this.service = service;
         this.team = team;
+        this.registrations = registrations;
     }
 
     @GetMapping("/patients")
@@ -66,6 +72,28 @@ public class CareAccessController {
     @Operation(summary = "Profissionais de saúde ativos (GESTOR ou ADMIN)", description = "Com o número de pacientes que cada um atende hoje.")
     public ApiResponse<List<ProfessionalOptionResponse>> professionals() {
         return ApiResponse.ok(team.professionals());
+    }
+
+    @GetMapping("/patients/{patientId}/registration")
+    @PreAuthorize("hasAuthority('PATIENT_REGISTRATION_MANAGE')")
+    @Operation(summary = "Dados de contato do paciente (GESTOR)", description = """
+            Telefone, endereço, contato de emergência e unidade de referência. Sem CPF, CNS, e-mail ou dado de saúde. \
+            A leitura fica na auditoria e aparece para o paciente.""")
+    public ApiResponse<PatientRegistrationResponse> registration(@AuthenticationPrincipal Jwt jwt,
+                                                                 @PathVariable UUID patientId) {
+        return ApiResponse.ok(registrations.get(CurrentUser.from(jwt), patientId));
+    }
+
+    @PutMapping("/patients/{patientId}/registration")
+    @PreAuthorize("hasAuthority('PATIENT_REGISTRATION_MANAGE')")
+    @Operation(summary = "Atualizar dados de contato do paciente (GESTOR)", description = """
+            Substitui telefone, endereço, contato de emergência e unidade de referência. Exige motivo, que fica na \
+            auditoria com os nomes dos campos alterados (os valores não). Envie em expectedUpdatedAt o updatedAt lido: \
+            se o cadastro mudou nesse meio-tempo, responde 409 REGISTRATION_CHANGED.""")
+    public ApiResponse<PatientRegistrationResponse> updateRegistration(@AuthenticationPrincipal Jwt jwt,
+                                                                       @PathVariable UUID patientId,
+                                                                       @Valid @RequestBody UpdatePatientRegistrationRequest request) {
+        return ApiResponse.ok(registrations.update(CurrentUser.from(jwt), patientId, request));
     }
 
     @PostMapping("/transfers")

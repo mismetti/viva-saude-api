@@ -18,6 +18,11 @@ public enum Permission {
     USERS_MANAGE,
     /** Conceder, revogar e transferir autorizações de atendimento; ver quais pacientes cada profissional atende. */
     CARE_ACCESS_MANAGE,
+    /**
+     * Atualizar dados cadastrais de contato de um paciente (telefone, endereço, contato de emergência e unidade de
+     * referência). Nunca dá acesso a dado de saúde.
+     */
+    PATIENT_REGISTRATION_MANAGE,
     /** Consultar as configurações do sistema. */
     SETTINGS_READ
 }

@@ -2,6 +2,7 @@ package br.vivamais.saude.modules.network;
 
 import br.vivamais.saude.modules.network.controller.HealthUnitController;
 import br.vivamais.saude.modules.network.dto.HealthUnitDtos.HealthUnitResponse;
+import br.vivamais.saude.modules.network.entity.HealthUnitSource;
 import br.vivamais.saude.modules.network.entity.HealthUnitType;
 import br.vivamais.saude.modules.network.service.HealthUnitService;
 import br.vivamais.saude.shared.exception.Exceptions.BusinessRuleException;
@@ -20,6 +21,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -43,7 +45,7 @@ class HealthUnitControllerTest {
     void okResponseUsesEnvelope() throws Exception {
         UUID id = UUID.randomUUID();
         when(service.findById(id)).thenReturn(new HealthUnitResponse(id, "UBS Vila Nova", HealthUnitType.UBS,
-                "Unidade Básica de Saúde", "Recife", "PE", "Rua A", null, null, List.of("Consultas"), -8.0, -34.8));
+                "Unidade Básica de Saúde", "Recife", "PE", "Rua A", null, null, List.of("Consultas"), -8.0, -34.8, null, HealthUnitSource.DEMONSTRACAO, null, null, false));
 
         mvc.perform(get("/api/v1/health-units/{id}", id))
                 .andExpect(status().isOk())
@@ -93,7 +95,7 @@ class HealthUnitControllerTest {
 
     @Test
     void businessRuleIs422() throws Exception {
-        when(service.nearby(anyDouble(), anyDouble(), anyDouble(), any()))
+        when(service.nearby(anyDouble(), anyDouble(), anyDouble(), any(), anyInt()))
                 .thenThrow(new BusinessRuleException("INVALID_RADIUS", "O raio deve estar entre 0 e 50 km."));
 
         mvc.perform(get("/api/v1/health-units/nearby").param("lat", "-8").param("lng", "-34").param("radiusKm", "80"))

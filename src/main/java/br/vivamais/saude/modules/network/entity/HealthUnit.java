@@ -12,6 +12,7 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.BatchSize;
 
+import java.time.LocalDate;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Objects;
@@ -59,6 +60,20 @@ public class HealthUnit extends BaseEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Gravados pela sincronização com o CNES (SQL direto); aqui só leitura. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private HealthUnitSource source = HealthUnitSource.DEMONSTRACAO;
+
+    @Column(name = "municipality_code")
+    private Integer municipalityCode;
+
+    @Column(name = "source_updated_on")
+    private LocalDate sourceUpdatedOn;
+
+    @Column(name = "location_approximate", nullable = false)
+    private boolean locationApproximate;
+
     @ElementCollection
     @CollectionTable(name = "health_unit_services", joinColumns = @JoinColumn(name = "health_unit_id"))
     @Column(name = "service", length = 120, nullable = false)
@@ -96,6 +111,10 @@ public class HealthUnit extends BaseEntity {
     public double getLatitude() { return latitude; }
     public double getLongitude() { return longitude; }
     public boolean isActive() { return active; }
+    public HealthUnitSource getSource() { return source; }
+    public Integer getMunicipalityCode() { return municipalityCode; }
+    public LocalDate getSourceUpdatedOn() { return sourceUpdatedOn; }
+    public boolean isLocationApproximate() { return locationApproximate; }
     public Set<String> getServices() { return services; }
 
     public void setPhone(String phone) { this.phone = phone; }

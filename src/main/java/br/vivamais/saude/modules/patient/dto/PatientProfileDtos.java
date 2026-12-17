@@ -54,6 +54,29 @@ public final class PatientProfileDtos {
             Instant updatedAt) {
     }
 
+    @Schema(description = """
+            Dados cadastrais de contato, como a gestão os vê: sem CPF, CNS, e-mail ou qualquer dado de saúde.""")
+    public record PatientRegistrationResponse(
+            UUID id,
+            String fullName,
+            String phone,
+            AddressDto address,
+            EmergencyContactDto emergencyContact,
+            ReferenceUnit referenceUnit,
+            @Schema(description = "Devolva em expectedUpdatedAt ao salvar") Instant updatedAt) {
+    }
+
+    @Schema(description = "Substitui os dados de contato: campo omitido fica vazio. Nome, CPF, CNS, nascimento e e-mail não mudam por aqui.")
+    public record UpdatePatientRegistrationRequest(
+            @Phone String phone,
+            @Valid AddressDto address,
+            @Valid EmergencyContactDto emergencyContact,
+            UUID referenceUnitId,
+            @Schema(description = "updatedAt lido antes de editar; se o cadastro mudou depois disso, a API responde 409") Instant expectedUpdatedAt,
+            @NotBlank(message = "Informe o motivo da alteração.") @Size(min = 5, max = 300, message = "O motivo deve ter de 5 a 300 caracteres.")
+            @Schema(example = "Paciente mudou de bairro e passou a ser atendido na USF Santo Amaro") String reason) {
+    }
+
     @Schema(description = "Substitui o cadastro: campo opcional omitido fica vazio (menos o CPF). O e-mail é o da conta e não muda por aqui.")
     public record UpdatePatientProfileRequest(
             @NotBlank(message = "Informe o nome completo.") @Size(min = 3, max = 160, message = "O nome deve ter de 3 a 160 caracteres.") String fullName,
