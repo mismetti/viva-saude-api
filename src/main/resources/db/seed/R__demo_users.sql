@@ -16,7 +16,10 @@ VALUES ('11111111-1111-1111-1111-111111111111', 'marina.alves@exemplo.com',
         '11144477735', NULL, NULL, now()),
        ('55555555-5555-5555-5555-555555555555', 'camila.souza@exemplo.gov.br',
         '$2a$10$sS9jKh0zi1B6YqFI9Q1CTei/mmjh9ptM8LOrcq4fptlVk7sjUBVJO', 'Camila Souza', 'ADMIN',
-        '39053344705', NULL, NULL, now())
+        '39053344705', NULL, NULL, now()),
+       ('77777777-7777-7777-7777-777777777777', 'carlos.mendes@exemplo.gov.br',
+        '$2a$10$sS9jKh0zi1B6YqFI9Q1CTei/mmjh9ptM8LOrcq4fptlVk7sjUBVJO', 'Dr. Carlos Mendes', 'PROFISSIONAL_SAUDE',
+        '28541736008', NULL, NULL, now())
 ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role, cpf = EXCLUDED.cpf;
 
 -- Dra. Ana está autorizada a atender Marina (mas não João).

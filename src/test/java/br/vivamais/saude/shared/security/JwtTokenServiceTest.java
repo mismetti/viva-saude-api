@@ -108,7 +108,7 @@ class JwtTokenServiceTest {
         var legacy = JwtConfig.decoder(key, p).decode(service.issue(UUID.randomUUID(), "MANAGER", "M", UUID.randomUUID()).value());
 
         assertThat(converter.convert(gestor)).extracting(GrantedAuthority::getAuthority)
-                .containsExactlyInAnyOrder("ROLE_GESTOR", "INDICATORS_READ");
+                .containsExactlyInAnyOrder("ROLE_GESTOR", "INDICATORS_READ", "CARE_ACCESS_MANAGE");
         assertThat(converter.convert(legacy)).isEmpty();
     }
 

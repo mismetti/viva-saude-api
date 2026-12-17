@@ -29,7 +29,8 @@ mvn spring-boot:run               # perfil "local" por padrão (com dados de dem
 | marina.alves@exemplo.com | PACIENTE | Dra. Ana tem autorização de atendimento |
 | joao.pereira@exemplo.com | PACIENTE | Sem autorização: Dra. Ana recebe 403 |
 | ana.ribeiro@exemplo.gov.br | PROFISSIONAL_SAUDE | |
-| roberto.campos@exemplo.gov.br | GESTOR | |
+| carlos.mendes@exemplo.gov.br | PROFISSIONAL_SAUDE | Sem pacientes: serve para testar transferências |
+| roberto.campos@exemplo.gov.br | GESTOR | Pode transferir pacientes entre profissionais |
 | camila.souza@exemplo.gov.br | ADMIN | |
 
 ```bash
@@ -167,7 +168,7 @@ As permissões são derivadas do perfil **no servidor** (`Role` → `Permission`
 |---|---|---|
 | PACIENTE | `PATIENT_DATA_SELF` | Ver e editar só os próprios dados; ver e revogar quem tem acesso a eles |
 | PROFISSIONAL_SAUDE | `PATIENT_DATA_AUTHORIZED` | Ver dados de pacientes com **autorização de atendimento ativa** (`care_access_grants`) |
-| GESTOR | `INDICATORS_READ` | Indicadores agregados (com supressão de grupos pequenos). Nenhum dado individual |
+| GESTOR | `INDICATORS_READ`, `CARE_ACCESS_MANAGE` | Indicadores agregados (com supressão de grupos pequenos). Ver os pacientes ativos (só nome e idade) e quem os atende, e transferir o atendimento entre profissionais. **Não** lê dados de saúde |
 | ADMIN | `USERS_MANAGE`, `CARE_ACCESS_MANAGE`, `SETTINGS_READ`, `INDICATORS_READ` | Contas, perfis, autorizações e configurações. **Não** lê dados de saúde |
 
 Autorização em três camadas: regra por URL no `SecurityConfig`, `@PreAuthorize` em cada endpoint, e `PatientAccessPolicy` nos serviços. **O id de paciente que vem do frontend nunca prova nada**: ele só diz qual paciente se quer ver; a política decide a partir do usuário do token e do banco. Negativas respondem 403 `PATIENT_ACCESS_DENIED` com a mesma mensagem exista ou não o paciente, e ficam na auditoria. Todo módulo futuro de dados de saúde deve chamar `PatientAccessPolicy.requireAccess(usuarioDoToken, patientId, ação)`.
@@ -238,8 +239,11 @@ Documentação completa e testável no Swagger (`/swagger-ui.html`, botão **Aut
 | GET | `/api/v1/patients/{id ou me}/documents/{recordId}/content` | idem histórico (download) |
 | GET | `/api/v1/patients` | PROFISSIONAL_SAUDE (seus pacientes autorizados) |
 | GET | `/api/v1/care-access/me` | PACIENTE · PROFISSIONAL_SAUDE |
-| POST | `/api/v1/care-access` | ADMIN |
-| DELETE | `/api/v1/care-access/{grantId}` | ADMIN · PACIENTE dono da autorização |
+| POST | `/api/v1/care-access` | GESTOR · ADMIN |
+| DELETE | `/api/v1/care-access/{grantId}` | GESTOR · ADMIN · PACIENTE dono da autorização |
+| GET | `/api/v1/care-access/patients?search=&page=&size=` | GESTOR · ADMIN (pacientes ativos, nome e idade, e quem os atende) |
+| GET | `/api/v1/care-access/professionals` | GESTOR · ADMIN (profissionais ativos e quantos pacientes atendem) |
+| POST | `/api/v1/care-access/transfers` | GESTOR · ADMIN (encerra a autorização do profissional de origem, se houver, e abre uma para o de destino, numa só transação) |
 | GET | `/api/v1/indicators/users` | GESTOR · ADMIN |
 | GET · POST | `/api/v1/admin/users` | ADMIN |
 | GET | `/api/v1/admin/users/{id}` | ADMIN |
@@ -255,7 +259,7 @@ Documentação completa e testável no Swagger (`/swagger-ui.html`, botão **Aut
 ## Próximos passos sugeridos
 
 1. **healthrecord**: importação de sistemas externos.
-2. **appointment**: ao agendar, criar a autorização de atendimento automaticamente (com validade) em vez de depender do ADMIN.
+2. **appointment**: ao agendar, criar a autorização de atendimento automaticamente (com validade) em vez de depender da gestão.
 3. Envio real de e-mail: implementar `PasswordMailSender` com o provedor escolhido.
 4. Limite de requisições por IP no login e no "esqueci minha senha" (hoje o bloqueio é por conta).
 5. Configurações editáveis pelo ADMIN (hoje `/admin/settings` é só leitura).

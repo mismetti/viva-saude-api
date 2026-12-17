@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Autorizações de atendimento. ADMIN concede e revoga; o paciente vê quem tem acesso aos dados dele e
+ * Autorizações de atendimento. GESTOR e ADMIN concedem e revogam (a transferência fica em {@link CareTeamService}); o paciente vê quem tem acesso aos dados dele e
  * pode revogar; o profissional vê as autorizações que recebeu.
  * (Quando o módulo de consultas existir, ele poderá conceder automaticamente ao agendar.)
  */

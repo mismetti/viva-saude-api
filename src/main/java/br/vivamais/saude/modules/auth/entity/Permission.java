@@ -14,7 +14,7 @@ public enum Permission {
     INDICATORS_READ,
     /** Criar usuários, mudar perfil e ativar/desativar contas. */
     USERS_MANAGE,
-    /** Conceder e revogar autorizações de atendimento. */
+    /** Conceder, revogar e transferir autorizações de atendimento; ver quais pacientes cada profissional atende. */
     CARE_ACCESS_MANAGE,
     /** Consultar as configurações do sistema. */
     SETTINGS_READ

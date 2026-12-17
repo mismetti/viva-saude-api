@@ -16,14 +16,15 @@ import static br.vivamais.saude.modules.auth.entity.Permission.USERS_MANAGE;
  * <ul>
  *   <li>PACIENTE: somente os próprios dados.</li>
  *   <li>PROFISSIONAL_SAUDE: dados de pacientes com autorização de atendimento ativa.</li>
- *   <li>GESTOR: indicadores administrativos agregados; nenhum dado individual de paciente.</li>
+ *   <li>GESTOR: indicadores administrativos agregados e distribuição dos pacientes entre os profissionais
+ *   (vê nome e idade do paciente e quem o atende; nenhum dado de saúde).</li>
  *   <li>ADMIN: usuários, autorizações de atendimento e configurações; também não lê dados de saúde.</li>
  * </ul>
  */
 public enum Role {
     PACIENTE(EnumSet.of(PATIENT_DATA_SELF)),
     PROFISSIONAL_SAUDE(EnumSet.of(PATIENT_DATA_AUTHORIZED)),
-    GESTOR(EnumSet.of(INDICATORS_READ)),
+    GESTOR(EnumSet.of(INDICATORS_READ, CARE_ACCESS_MANAGE)),
     ADMIN(EnumSet.of(USERS_MANAGE, CARE_ACCESS_MANAGE, SETTINGS_READ, INDICATORS_READ));
 
     private final Set<Permission> permissions;

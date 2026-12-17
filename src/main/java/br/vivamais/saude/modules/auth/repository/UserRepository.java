@@ -52,4 +52,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     List<Object[]> countActiveByRole();
 
     long countByCreatedAtAfter(Instant since);
+
+    List<User> findByRoleAndActiveTrueOrderByFullNameAsc(Role role);
 }
