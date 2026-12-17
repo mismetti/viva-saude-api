@@ -1,0 +1,24 @@
+# Banco local: PostgreSQL 16 com PostGIS.
+# Uso: cp .env.example .env && docker compose up -d
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: vivasaude-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vivasaude
+      POSTGRES_USER: vivasaude
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # exposto só na máquina local
+    volumes:
+      - vivasaude-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  vivasaude-pgdata:

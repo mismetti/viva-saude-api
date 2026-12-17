@@ -1,0 +1,144 @@
+# VIVA+ Saúde API — configuração base.
+# Valores sensíveis vêm de variáveis de ambiente (veja .env.example). Nada de segredo no código.
+
+spring:
+  application:
+    name: viva-saude-api
+  threads:
+    virtual:
+      enabled: true               # Java 21+: requisições atendidas por virtual threads
+  profiles:
+    default: local
+  config:
+    # Lê o .env da raiz do projeto (fora do git), para rodar pela IDE sem configurar variáveis.
+    import: optional:file:.env[.properties]
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/vivasaude}
+    username: ${DB_USERNAME:vivasaude}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      data-source-properties:
+        # Sem isto, o log de uma violação de integridade traz o valor (CPF, CNS, e-mail).
+        logServerErrorDetail: false
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # o esquema é responsabilidade do Flyway
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+        format_sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  servlet:
+    multipart:
+      # Documentos clínicos: até 10 MB por arquivo.
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: UTC
+
+logging:
+  level:
+    # Nunca DEBUG/TRACE em segurança fora da máquina do desenvolvedor: esses níveis podem registrar cabeçalhos.
+    org.springframework.security: INFO
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+app:
+  security:
+    jwt:
+      # Mínimo de 32 caracteres. Em produção, sempre via variável de ambiente.
+      secret: ${JWT_SECRET:}
+      issuer: viva-saude-api
+      # Vida curta: o access token é renovado com o refresh token (cookie HttpOnly).
+      ttl: ${JWT_TTL:PT15M}
+    refresh:
+      # Cada refresh token vale por este tempo e só pode ser usado uma vez (rotação).
+      ttl: ${REFRESH_TOKEN_TTL:P7D}
+      # Tempo máximo de uma sessão, mesmo com renovações. Depois disso, novo login.
+      session-max-age: ${SESSION_MAX_AGE:P30D}
+      cookie-name: vs_refresh
+      cookie-path: /api/v1/auth
+      cookie-secure: ${REFRESH_COOKIE_SECURE:true}
+      cookie-same-site: Strict
+    login:
+      max-failed-attempts: ${LOGIN_MAX_FAILED_ATTEMPTS:5}
+      lock-duration: ${LOGIN_LOCK_DURATION:PT15M}
+    password:
+      # Custo do BCrypt (cada +1 dobra o tempo). Hashes antigos com custo menor são atualizados no login.
+      bcrypt-strength: ${BCRYPT_STRENGTH:12}
+      reset-ttl: ${PASSWORD_RESET_TTL:PT30M}
+      invitation-ttl: ${INVITATION_TTL:P3D}
+      # Caixa de e-mail simulada (sem envio real). Só para desenvolvimento.
+      simulated-mailbox: ${SIMULATED_MAILBOX:false}
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  privacy:
+    # Grupos com menos registros que isso não aparecem nas estatísticas (k-anonimato).
+    min-group-size: ${PRIVACY_MIN_GROUP_SIZE:10}
+    # Pimenta usada para gerar hash do IP no log de auditoria (o IP puro nunca é guardado).
+    audit-ip-pepper: ${AUDIT_IP_PEPPER:}
+
+---
+# Perfil local: dados de demonstração (usuários e unidades fictícias).
+spring:
+  config:
+    activate:
+      on-profile: local
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    refresh:
+      # http://localhost não é HTTPS: em desenvolvimento o cookie não exige Secure.
+      cookie-secure: ${REFRESH_COOKIE_SECURE:false}
+    password:
+      simulated-mailbox: ${SIMULATED_MAILBOX:true}
+  privacy:
+    audit-ip-pepper: ${AUDIT_IP_PEPPER:dev-only-pepper}
+
+---
+# Perfil de produção: Swagger desligado, segredos obrigatórios.
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
