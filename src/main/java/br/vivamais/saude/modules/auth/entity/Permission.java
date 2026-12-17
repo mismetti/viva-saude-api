@@ -12,6 +12,8 @@ public enum Permission {
     PATIENT_DATA_AUTHORIZED,
     /** Ler indicadores administrativos agregados. */
     INDICATORS_READ,
+    /** Ler estatísticas de saúde anonimizadas e agregadas (nenhum dado individual). */
+    HEALTH_INDICATORS_READ,
     /** Criar usuários, mudar perfil e ativar/desativar contas. */
     USERS_MANAGE,
     /** Conceder, revogar e transferir autorizações de atendimento; ver quais pacientes cada profissional atende. */

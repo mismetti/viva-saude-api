@@ -141,7 +141,22 @@ O Mockito roda como `-javaagent` explícito no surefire. No JDK 21+ o carregamen
 - **Auditoria imutável:** `audit_events` não aceita UPDATE nem DELETE (gatilho no banco + `@Immutable`). O evento grava em transação própria, então tentativas que falham também ficam registradas.
 - **Minimização:** o IP é guardado só como HMAC com uma chave secreta (`AUDIT_IP_PEPPER`). Sem a chave, o IP não é gravado. O JWT carrega só id, perfil, nome e id da sessão.
 - **Direito de acesso:** `GET /api/v1/privacy/me/access-log` mostra ao titular quem acessou os dados dele.
-- **Estatísticas:** `app.privacy.min-group-size` (padrão 10) já está configurado para o módulo de estatísticas ocultar grupos pequenos.
+- **Estatísticas:** veja [Estatísticas de saúde](#estatísticas-de-saúde). Grupos com menos de `app.privacy.min-group-size` pessoas (padrão 10) ficam ocultos.
+
+## Estatísticas de saúde
+
+`GET /api/v1/indicators/health` devolve atendimentos e encaminhamentos do prontuário, só agregados e anonimizados (LGPD art. 12). Filtros: `months` (1 a 24), `municipality` e `category` (`SAUDE_MENTAL`, `ATENCAO_BASICA`, `ESPECIALIDADES`).
+
+| Proteção | Como |
+|---|---|
+| Fonte já anonimizada | O módulo lê só as views `analytics_encounters` e `analytics_referrals` (V11). Elas não têm nome, CPF, CNS, contato, endereço, nome de profissional nem texto livre. Data vira mês, nascimento vira faixa etária na data do atendimento, unidade vira município, especialidade vira categoria |
+| Só registros oficiais | Entram registros de profissional, unidade ou sistema externo. Fica de fora o que o paciente informou, o que foi excluído e o que só tem o ano |
+| Pessoas, não registros | Um grupo só aparece com pelo menos `min-group-size` pessoas distintas. Um paciente com 15 consultas continua sendo uma pessoa |
+| Supressão complementar | Se numa distribuição só um grupo for ocultado, o menor grupo visível também é, para que o oculto não seja descoberto subtraindo do total |
+| Saída mínima | Só contagens. O id usado para contar pessoas nunca sai da API |
+| Prestação de contas | Cada consulta grava `READ_HEALTH_INDICATORS` na auditoria, com o recorte usado e sem titular |
+
+Com os poucos pacientes de demonstração, quase todos os números aparecem ocultos: é o comportamento esperado até o banco ter dados suficientes.
 
 ## Autenticação e controle de acesso
 
@@ -167,9 +182,9 @@ As permissões são derivadas do perfil **no servidor** (`Role` → `Permission`
 | Perfil | Permissões | Pode |
 |---|---|---|
 | PACIENTE | `PATIENT_DATA_SELF` | Ver e editar só os próprios dados; ver e revogar quem tem acesso a eles |
-| PROFISSIONAL_SAUDE | `PATIENT_DATA_AUTHORIZED` | Ver dados de pacientes com **autorização de atendimento ativa** (`care_access_grants`) |
-| GESTOR | `INDICATORS_READ`, `CARE_ACCESS_MANAGE` | Indicadores agregados (com supressão de grupos pequenos). Ver os pacientes ativos (só nome e idade) e quem os atende, e transferir o atendimento entre profissionais. **Não** lê dados de saúde |
-| ADMIN | `USERS_MANAGE`, `CARE_ACCESS_MANAGE`, `SETTINGS_READ`, `INDICATORS_READ` | Contas, perfis, autorizações e configurações. **Não** lê dados de saúde |
+| PROFISSIONAL_SAUDE | `PATIENT_DATA_AUTHORIZED`, `HEALTH_INDICATORS_READ` | Ver dados de pacientes com **autorização de atendimento ativa** (`care_access_grants`); ver as estatísticas de saúde anonimizadas |
+| GESTOR | `INDICATORS_READ`, `HEALTH_INDICATORS_READ`, `CARE_ACCESS_MANAGE` | Indicadores agregados (com supressão de grupos pequenos). Ver os pacientes ativos (só nome e idade) e quem os atende, e transferir o atendimento entre profissionais. **Não** lê dados de saúde |
+| ADMIN | `USERS_MANAGE`, `CARE_ACCESS_MANAGE`, `SETTINGS_READ`, `INDICATORS_READ`, `HEALTH_INDICATORS_READ` | Contas, perfis, autorizações e configurações. **Não** lê dados de saúde individuais |
 
 Autorização em três camadas: regra por URL no `SecurityConfig`, `@PreAuthorize` em cada endpoint, e `PatientAccessPolicy` nos serviços. **O id de paciente que vem do frontend nunca prova nada**: ele só diz qual paciente se quer ver; a política decide a partir do usuário do token e do banco. Negativas respondem 403 `PATIENT_ACCESS_DENIED` com a mesma mensagem exista ou não o paciente, e ficam na auditoria. Todo módulo futuro de dados de saúde deve chamar `PatientAccessPolicy.requireAccess(usuarioDoToken, patientId, ação)`.
 
@@ -181,6 +196,7 @@ Autorização em três camadas: regra por URL no `SecurityConfig`, `@PreAuthoriz
 | `V6__sessions_and_tokens.sql` | `user_sessions`, `refresh_tokens`, `password_reset_tokens` (só hashes) |
 | `V7__care_access_grants.sql` | Autorizações de atendimento profissional → paciente |
 | `db/seed/R__demo_users.sql` | Usuários de demonstração dos 4 perfis + autorização Dra. Ana → Marina |
+| `V11__analytics_views.sql` | Views anonimizadas para as estatísticas de saúde |
 
 ## Prontuário longitudinal
 
@@ -245,6 +261,7 @@ Documentação completa e testável no Swagger (`/swagger-ui.html`, botão **Aut
 | GET | `/api/v1/care-access/professionals` | GESTOR · ADMIN (profissionais ativos e quantos pacientes atendem) |
 | POST | `/api/v1/care-access/transfers` | GESTOR · ADMIN (encerra a autorização do profissional de origem, se houver, e abre uma para o de destino, numa só transação) |
 | GET | `/api/v1/indicators/users` | GESTOR · ADMIN |
+| GET | `/api/v1/indicators/health?months=&municipality=&category=` | PROFISSIONAL_SAUDE · GESTOR · ADMIN (só agregados anonimizados) |
 | GET · POST | `/api/v1/admin/users` | ADMIN |
 | GET | `/api/v1/admin/users/{id}` | ADMIN |
 | PATCH | `/api/v1/admin/users/{id}/role` · `/api/v1/admin/users/{id}/status` | ADMIN (não na própria conta) |

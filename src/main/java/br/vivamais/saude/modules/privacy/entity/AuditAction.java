@@ -27,6 +27,8 @@ public enum AuditAction {
     HEALTH_RECORD_VERIFIED,
     HEALTH_RECORD_CORRECTED,
     HEALTH_RECORD_DELETED,
+    // Estatísticas (sem titular: só dados agregados)
+    READ_HEALTH_INDICATORS,
     // Já existentes
     READ_ACCESS_LOG,
     READ_HEALTH_RECORD,

@@ -63,6 +63,7 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_DOCS).permitAll()
                         // Defesa em profundidade: as mesmas regras também estão nos endpoints.
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/indicators/health").hasAuthority(Permission.HEALTH_INDICATORS_READ.name())
                         .requestMatchers("/api/v1/indicators/**").hasAuthority(Permission.INDICATORS_READ.name())
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs
