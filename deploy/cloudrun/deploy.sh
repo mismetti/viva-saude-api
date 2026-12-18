@@ -56,6 +56,10 @@ for s in vs-db-url vs-db-username vs-db-password vs-jwt-secret vs-audit-pepper; 
     --role=roles/secretmanager.secretAccessor >/dev/null
 done
 
+# Em projetos novos o Cloud Build roda com essa mesma conta e precisa do papel Cloud Run Builder.
+$G projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$RUN_SA" \
+  --role=roles/run.builder --condition=None >/dev/null
+
 echo "==> Build (Cloud Build, a partir do Dockerfile) e deploy em $REGION"
 # "^@^" troca o separador das variáveis para @, porque CORS_ALLOWED_ORIGINS pode ter vírgulas.
 $G run deploy "$SERVICE" \
