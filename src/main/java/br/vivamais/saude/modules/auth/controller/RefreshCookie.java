@@ -9,10 +9,12 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Set;
 
 /**
- * Cookie do refresh token: HttpOnly (fora do alcance de JavaScript/XSS), SameSite=Strict (não vai em
- * requisições de outros sites), Secure em produção e Path restrito a /api/v1/auth.
+ * Cookie do refresh token: HttpOnly (fora do alcance de JavaScript/XSS), Secure em produção e Path restrito
+ * a /api/v1/auth. SameSite=Strict por padrão; None só quando o front fica em outro domínio. Nesse caso,
+ * o CORS da API recusa qualquer origem fora da lista, então outro site não consegue usar o cookie.
  */
 @Component
 public class RefreshCookie {
@@ -23,6 +25,14 @@ public class RefreshCookie {
     public RefreshCookie(AppProperties props, Clock clock) {
         this.config = props.security().refresh();
         this.clock = clock;
+        String sameSite = config.cookieSameSite();
+        if (!Set.of("Strict", "Lax", "None").contains(sameSite)) {
+            throw new IllegalStateException("REFRESH_COOKIE_SAME_SITE deve ser Strict, Lax ou None (recebido: " + sameSite + ").");
+        }
+        if ("None".equals(sameSite) && !config.cookieSecure()) {
+            // Navegadores descartam SameSite=None sem Secure: a sessão cairia em silêncio.
+            throw new IllegalStateException("REFRESH_COOKIE_SAME_SITE=None exige REFRESH_COOKIE_SECURE=true (HTTPS).");
+        }
     }
 
     public String name() {

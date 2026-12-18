@@ -7,6 +7,15 @@ app = 'viva-saude-api'
 primary_region = 'gru'   # São Paulo, perto do Neon (sa-east-1)
 
 [build]
+
+# Configurações sem segredo. Segredos (DB_*, JWT_SECRET, AUDIT_IP_PEPPER) vão por `fly secrets set`.
+[env]
+  SPRING_PROFILES_ACTIVE = 'prod'
+  # O front fica em outro domínio (HostGator): o cookie de login precisa ser SameSite=None.
+  # O CORS recusa qualquer origem fora de CORS_ALLOWED_ORIGINS (defina com `fly secrets set`).
+  REFRESH_COOKIE_SAME_SITE = 'None'
+  # O proxy do Fly fica na frente: usa o IP real do cliente (só para o hash da auditoria).
+  SERVER_FORWARD_HEADERS_STRATEGY = 'native'
 [http_service]
   internal_port = 8080
   force_https = true

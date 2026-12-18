@@ -129,6 +129,20 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    void refreshCookieOnlyWorksFromAllowedOrigins() throws Exception {
+        Session s = login(registerPatient(), "Senha@2026");
+
+        // Com SameSite=None (front em outro domínio) o navegador mandaria o cookie a partir de qualquer site:
+        // quem barra é o CORS, antes de o token ser usado (a sessão continua válida).
+        assertThat(postFromOrigin("/api/v1/auth/refresh", "https://site-malicioso.example", s.refreshToken()))
+                .isEqualTo(403);
+        assertThat(postFromOrigin("/api/v1/auth/logout", "https://site-malicioso.example", s.refreshToken()))
+                .isEqualTo(403);
+        assertThat(postFromOrigin("/api/v1/auth/refresh", "http://localhost:5173", s.refreshToken()))
+                .isEqualTo(200);
+    }
+
+    @Test
     void refreshIgnoresExpiredBearerHeaderAndRejectsMissingCookie() throws Exception {
         Session s = login(registerPatient(), "Senha@2026");
         Res withJunkBearer = post("/api/v1/auth/refresh", null, "token.invalido.qualquer", s.refreshToken());

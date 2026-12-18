@@ -105,6 +105,13 @@ abstract class IntegrationTestSupport {
                 .build());
     }
 
+    /** POST como o navegador faria a partir de um site (cabeçalho Origin). Devolve só o status HTTP. */
+    int postFromOrigin(String path, String origin, String refreshCookie) throws Exception {
+        HttpRequest req = request(path, null, refreshCookie).header("Origin", origin)
+                .POST(HttpRequest.BodyPublishers.noBody()).build();
+        return HTTP.send(req, HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
     Res put(String path, Object body, String token) throws Exception {
         return send(request(path, token, null)
                 .PUT(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build());

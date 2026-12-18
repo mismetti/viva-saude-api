@@ -57,7 +57,7 @@ mvn test
 
 - **Testes de unidade** (JUnit 5 + Mockito) rodam sem banco.
 - **Testes de integração** (`ApiIntegrationTest`, `AuthFlowIntegrationTest`, `AuthorizationIntegrationTest`, `HealthRecordIntegrationTest`, `OfficialDataIntegrationTest`) sobem a aplicação inteira contra um PostGIS em container (Testcontainers 2), compartilhando um único contêiner e contexto. Sem Docker disponível, são **pulados automaticamente**.
-- Hoje são 157 testes. `OfficialDataIntegrationTest` usa clientes falsos do CNES e do IBGE, sem rede; os demais rodam com `app.official-data.enabled=false`. Os do prontuário cobrem acesso em todas as categorias, origem e verificação, tipos de medicamento, filtros, paginação e documentos. Os de autenticação e autorização cobrem: cadastro (perfil forçado a PACIENTE, duplicidade, validação de CPF/e-mail/senha), login e bloqueio por tentativas, rotação de refresh token e detecção de reuso, logout imediato (inclusive em todos os dispositivos), recuperação e troca de senha, tokens forjados ou sem sessão, acesso de paciente a outro paciente, profissional com e sem autorização, gestor e admin sem acesso a dados de paciente, endpoints de admin e indicadores, e ausência de senhas/tokens nas respostas e nos logs.
+- Hoje são 158 testes. `OfficialDataIntegrationTest` usa clientes falsos do CNES e do IBGE, sem rede; os demais rodam com `app.official-data.enabled=false`. Os do prontuário cobrem acesso em todas as categorias, origem e verificação, tipos de medicamento, filtros, paginação e documentos. Os de autenticação e autorização cobrem: cadastro (perfil forçado a PACIENTE, duplicidade, validação de CPF/e-mail/senha), login e bloqueio por tentativas, rotação de refresh token e detecção de reuso, cookie de refresh recusado vindo de origem não autorizada, logout imediato (inclusive em todos os dispositivos), recuperação e troca de senha, tokens forjados ou sem sessão, acesso de paciente a outro paciente, profissional com e sem autorização, gestor e admin sem acesso a dados de paciente, endpoints de admin e indicadores, e ausência de senhas/tokens nas respostas e nos logs.
 
 ## Arquitetura
 
@@ -318,3 +318,22 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 - O perfil `prod` não carrega os dados de demonstração e desliga o Swagger.
 - O front é construído direto do GitHub. Para usar uma pasta local, defina `FRONT_CONTEXT` no `.env.prod`.
 - Cada repositório tem seu próprio `Dockerfile`, e as imagens podem ser construídas separadamente.
+
+## Produção no Fly.io (API) + HostGator (front)
+
+O `fly.toml` define a região `gru` (São Paulo, perto do Neon), uma máquina sempre ligada e a verificação de saúde em `/actuator/health`. Como o front fica em outro domínio, o cookie de login usa `SameSite=None`. Mesmo assim, outro site não consegue usar esse cookie, porque o CORS recusa qualquer origem fora de `CORS_ALLOWED_ORIGINS`; há teste para isso.
+
+Os segredos ficam só no Fly:
+
+```bash
+fly secrets set \
+  DB_URL="jdbc:postgresql://<host-direto-do-neon>/vivasaude?sslmode=require" \
+  DB_USERNAME="neondb_owner" DB_PASSWORD="<senha>" \
+  JWT_SECRET="$(openssl rand -base64 48)" AUDIT_IP_PEPPER="$(openssl rand -base64 48)" \
+  CORS_ALLOWED_ORIGINS="https://<site-na-hostgator>"
+fly deploy
+```
+
+- O `DB_URL` começa com `jdbc:` e não leva usuário nem senha.
+- Use o host **sem** `-pooler`, porque o Flyway trava a tabela de histórico durante a migração.
+- Prefira um domínio próprio para a API (`fly certs add api.seudominio.com.br`), no mesmo domínio do site. Assim dá para voltar a `REFRESH_COOKIE_SAME_SITE=Strict`, e o login também se mantém em navegadores que bloqueiam cookies entre domínios, como o Safari.

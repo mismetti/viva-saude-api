@@ -49,7 +49,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JsonSecurityHandlers handlers) throws Exception {
         http
-                .csrf(AbstractHttpConfigurer::disable)  // autenticação por cabeçalho; o cookie de refresh é SameSite=Strict
+                .csrf(AbstractHttpConfigurer::disable)  // autenticação por cabeçalho; o cookie de refresh é SameSite e o CORS recusa origens fora da lista
                 .cors(cors -> {})
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth

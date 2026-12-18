@@ -90,7 +90,10 @@ app:
       cookie-name: vs_refresh
       cookie-path: /api/v1/auth
       cookie-secure: ${REFRESH_COOKIE_SECURE:true}
-      cookie-same-site: Strict
+      # Strict: front e API no mesmo site (ex.: app.x.gov.br + api.x.gov.br, ou atrás do mesmo nginx).
+      # None: front e API em domínios diferentes (ex.: HostGator + fly.dev). Exige cookie Secure (HTTPS);
+      # quem protege é o CORS, que recusa qualquer origem fora de CORS_ALLOWED_ORIGINS.
+      cookie-same-site: ${REFRESH_COOKIE_SAME_SITE:Strict}
     login:
       max-failed-attempts: ${LOGIN_MAX_FAILED_ATTEMPTS:5}
       lock-duration: ${LOGIN_LOCK_DURATION:PT15M}
