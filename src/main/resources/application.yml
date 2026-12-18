@@ -14,9 +14,9 @@ spring:
     import: optional:file:.env[.properties]
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://ep-noisy-mud-b6c0yu0v-pooler.c-2.sa-east-1.aws.neon.tech/vivasaude?sslmode=require&channel_binding=require}
-    username: ${DB_USERNAME:neondb_owner}
-    password: ${DB_PASSWORD:npg_53yGAvJXHunV}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/vivasaude}
+    username: ${DB_USERNAME:vivasaude}
+    password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}
       data-source-properties:
