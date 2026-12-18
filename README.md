@@ -337,3 +337,24 @@ fly deploy
 - O `DB_URL` começa com `jdbc:` e não leva usuário nem senha.
 - Use o host **sem** `-pooler`, porque o Flyway trava a tabela de histórico durante a migração.
 - Prefira um domínio próprio para a API (`fly certs add api.seudominio.com.br`), no mesmo domínio do site. Assim dá para voltar a `REFRESH_COOKIE_SAME_SITE=Strict`, e o login também se mantém em navegadores que bloqueiam cookies entre domínios, como o Safari.
+
+## Produção no Google Cloud Run
+
+O script `deploy/cloudrun/deploy.sh` faz o deploy completo:
+- constrói a imagem pelo `Dockerfile`, no Cloud Build;
+- cria os segredos no Secret Manager, só na primeira vez;
+- publica o serviço em `southamerica-east1` (São Paulo, perto do Neon).
+
+O jeito mais simples de rodar é pelo **Cloud Shell**, no console do GCP, porque lá não é preciso instalar nada:
+
+```bash
+git clone https://github.com/mismetti/viva-saude-api.git && cd viva-saude-api
+PROJECT_ID=<id-do-projeto> CORS_ALLOWED_ORIGINS=https://<site> bash deploy/cloudrun/deploy.sh
+```
+
+- **Primeira execução.** O script pergunta `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` e guarda os três no Secret Manager. O `JWT_SECRET` e o `AUDIT_IP_PEPPER` são gerados automaticamente. Nada fica em arquivo nem no histórico do terminal.
+- **Próximas execuções.** O script reaproveita os segredos e só publica a versão nova. Para trocar um segredo: `gcloud secrets versions add vs-db-password --data-file=-`.
+- **Configuração do serviço.** 1 vCPU e 1 GiB de memória. O *startup CPU boost* acelera a subida do Java. Por padrão o serviço tem de 0 a 3 instâncias; com `MIN_INSTANCES=1`, a primeira requisição não espera a API subir, mas isso tem custo.
+- **Porta.** A API usa a porta informada em `PORT` pelo Cloud Run; sem ela, usa 8080.
+- **Cookie de login.** O site fica em outro domínio, então o cookie usa `SameSite=None`. O CORS só aceita o endereço passado em `CORS_ALLOWED_ORIGINS`.
+- **Front.** Depois do deploy, coloque a URL do serviço (`https://viva-saude-api-....run.app`) em `VITE_API_URL`, no `.env.hostgator` do front, e rode `npm run build:hostgator`.

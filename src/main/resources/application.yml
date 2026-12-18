@@ -52,7 +52,8 @@ logging:
     org.springframework.security: INFO
 
 server:
-  port: ${SERVER_PORT:8080}
+  # Cloud Run (e outros PaaS) informam a porta em PORT.
+  port: ${PORT:${SERVER_PORT:8080}}
   error:
     include-stacktrace: never
     include-message: never

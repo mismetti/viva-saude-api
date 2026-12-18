@@ -1,0 +1,14 @@
+# Enviado ao Cloud Build por `gcloud run deploy --source .`. Segredos e lixo local ficam de fora.
+.gcloudignore
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+target/
+.idea/
+*.iml
+.vscode/
+*.log
+docker-compose*.yml
+fly.toml

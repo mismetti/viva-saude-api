@@ -1,5 +1,5 @@
 # VIVA+ Saúde API — imagem de produção.
-# Build: docker build -t viva-saude-api .
+# Build: docker build -t viva-saude-api .   (Cloud Run: deploy/cloudrun/deploy.sh)
 # Os segredos (DB_PASSWORD, JWT_SECRET, AUDIT_IP_PEPPER...) entram por variável de ambiente
 # na hora de rodar, nunca na imagem. Veja docker-compose.prod.yml.
 
@@ -7,13 +7,14 @@
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /build
 
-# Dependências primeiro: ficam em cache enquanto o pom.xml não mudar.
+# Dependências primeiro: a camada fica em cache enquanto o pom.xml não mudar.
+# (Sem RUN --mount: o build funciona em qualquer builder, inclusive o Cloud Build.)
 COPY pom.xml .
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
+RUN mvn -B -q dependency:go-offline
 
 COPY src ./src
 # Os testes usam Testcontainers (precisam de Docker); rode-os no CI, não aqui.
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package \
+RUN mvn -B -q -DskipTests package \
  && cp target/viva-saude-api-*.jar app.jar \
  && java -Djarmode=tools -jar app.jar extract --layers --launcher --destination extracted
 
@@ -31,8 +32,9 @@ COPY --from=build --chown=app:app /build/extracted/application/ ./
 
 USER app
 
+# Porta: 8080, ou a que a plataforma informar em PORT (Cloud Run). Não defina SERVER_PORT aqui:
+# como variável de ambiente ela teria prioridade sobre PORT.
 ENV SPRING_PROFILES_ACTIVE=prod \
-    SERVER_PORT=8080 \
     TZ=UTC \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom" \
     DB_PASSWORD=SENHA123
@@ -40,6 +42,6 @@ ENV SPRING_PROFILES_ACTIVE=prod \
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD wget -qO- "http://127.0.0.1:${SERVER_PORT}/actuator/health" | grep -q '"UP"' || exit 1
+  CMD wget -qO- "http://127.0.0.1:${PORT:-8080}/actuator/health" | grep -q '"UP"' || exit 1
 
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]
