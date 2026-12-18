@@ -4,7 +4,7 @@
 #
 
 app = 'viva-saude-api'
-primary_region = 'iad'
+primary_region = 'gru'   # São Paulo, perto do Neon (sa-east-1)
 
 [build]
 [http_service]
@@ -12,8 +12,16 @@ primary_region = 'iad'
   force_https = true
   auto_stop_machines = 'stop'
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1   # sempre uma máquina ligada: sem espera de ~20 s do Spring
   processes = ['app']
+
+  # Só considera a máquina pronta quando a API responde (o Spring leva ~20 s para subir).
+  [[http_service.checks]]
+    grace_period = '60s'
+    interval = '30s'
+    timeout = '5s'
+    method = 'GET'
+    path = '/actuator/health'
 
 [[vm]]
   memory = '1gb'
