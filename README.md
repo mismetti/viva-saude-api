@@ -303,3 +303,18 @@ Com os dados oficiais ligados, as unidades de demonstração do seed ficam fora 
 4. Limite de requisições por IP no login e no "esqueci minha senha" (hoje o bloqueio é por conta).
 5. Configurações editáveis pelo ADMIN (hoje `/admin/settings` é só leitura).
 6. Integração do frontend: trocar o login simulado por `/auth/login` + `/auth/refresh`, e os perfis `paciente/profissional/gestor` por `PACIENTE/PROFISSIONAL_SAUDE/GESTOR/ADMIN`.
+
+## Produção com Docker
+
+O `docker-compose.prod.yml` sobe três serviços: PostgreSQL/PostGIS, a API (perfil `prod`) e o front (nginx). O nginx repassa `/api` para a API, então o navegador acessa tudo numa origem só.
+
+```bash
+cp .env.prod.example .env.prod      # preencha PUBLIC_URL e os segredos (openssl rand -base64 48)
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+- Só o front publica porta (`HTTP_PORT`, padrão 80). O banco fica numa rede interna, sem acesso de fora.
+- Coloque HTTPS na frente, com um proxy ou balanceador que tenha TLS, porque o cookie de refresh exige HTTPS.
+- O perfil `prod` não carrega os dados de demonstração e desliga o Swagger.
+- O front é construído direto do GitHub. Para usar uma pasta local, defina `FRONT_CONTEXT` no `.env.prod`.
+- Cada repositório tem seu próprio `Dockerfile`, e as imagens podem ser construídas separadamente.

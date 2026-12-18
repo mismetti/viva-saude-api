@@ -1,0 +1,12 @@
+# Nunca mandar segredos nem artefatos locais para o contexto de build.
+.env
+.env.*
+!.env.example
+target/
+.idea/
+*.iml
+.vscode/
+.git/
+*.log
+docker-compose*.yml
+Dockerfile
