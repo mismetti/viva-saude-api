@@ -1,0 +1,85 @@
+# Deploy contínuo: cada push na main roda os testes e, se passarem, publica a versão no Cloud Run.
+# Também dá para publicar manualmente em Actions → "Deploy no Cloud Run" → Run workflow.
+#
+# Autenticação sem chave: o GitHub prova ao Google que o job é deste repositório (Workload Identity
+# Federation). Não há senha nem chave JSON guardada no GitHub. A configuração do lado do Google é
+# feita uma vez com deploy/cloudrun/setup-github-deploy.sh.
+#
+# Variáveis de ambiente, segredos (Secret Manager) e CORS continuam os do serviço que já existe:
+# este workflow troca só a imagem. Para mudá-los, use deploy/cloudrun/deploy.sh.
+name: Deploy no Cloud Run
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Um deploy por vez; um push novo espera o anterior terminar.
+concurrency:
+  group: deploy-cloudrun
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: vivasaude-back
+  REGION: southamerica-east1
+  SERVICE: viva-saude-api
+  IMAGE: southamerica-east1-docker.pkg.dev/vivasaude-back/cloud-run-source-deploy/viva-saude-api
+  WIF_PROVIDER: projects/109449070267/locations/global/workloadIdentityPools/github/providers/github-oidc
+  DEPLOY_SA: github-deployer@vivasaude-back.iam.gserviceaccount.com
+
+jobs:
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      # Os testes de integração sobem um PostGIS com Testcontainers (o runner já tem Docker).
+      - run: mvn -B -ntp verify
+
+  deploy:
+    name: Build e deploy
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # necessário para a autenticação sem chave no Google
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build e envio da imagem
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "${IMAGE}:${GITHUB_SHA}" .
+          docker push "${IMAGE}:${GITHUB_SHA}"
+
+      - name: Deploy
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --image "${IMAGE}:${GITHUB_SHA}" \
+            --labels "commit=${GITHUB_SHA::12}" \
+            --quiet
+
+      - name: Teste de saúde
+        run: |
+          URL="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "$URL/actuator/health" | grep -q '"UP"'; then echo "OK: $URL"; exit 0; fi
+            sleep 10
+          done
+          echo "A API não respondeu UP em $URL" >&2
+          exit 1

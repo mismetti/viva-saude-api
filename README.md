@@ -358,3 +358,20 @@ PROJECT_ID=<id-do-projeto> CORS_ALLOWED_ORIGINS=https://<site> bash deploy/cloud
 - **Porta.** A API usa a porta informada em `PORT` pelo Cloud Run; sem ela, usa 8080.
 - **Cookie de login.** O site fica em outro domínio, então o cookie usa `SameSite=None`. O CORS só aceita o endereço passado em `CORS_ALLOWED_ORIGINS`.
 - **Front.** Depois do deploy, coloque a URL do serviço (`https://viva-saude-api-....run.app`) em `VITE_API_URL`, no `.env.hostgator` do front, e rode `npm run build:hostgator`.
+
+### Deploy automático pelo GitHub
+
+Cada push na `main` dispara o workflow `.github/workflows/deploy-cloudrun.yml`:
+1. roda todos os testes (`mvn verify`); se algum falhar, nada é publicado;
+2. constrói a imagem pelo `Dockerfile` e envia para o Artifact Registry com a tag do commit;
+3. publica a nova revisão no Cloud Run e confere se `/actuator/health` responde `UP`.
+
+Também dá para publicar na mão em **Actions → Deploy no Cloud Run → Run workflow**. Para voltar a uma versão anterior, use **Cloud Run → viva-saude-api → Revisões** e mande o tráfego para a revisão antiga; cada revisão tem o rótulo `commit` com o hash do git.
+
+O GitHub entra no Google sem chave nem senha guardada (*Workload Identity Federation*). Só jobs da branch `main` deste repositório são aceitos, e a conta `github-deployer` só pode enviar imagens e publicar revisões. A configuração do lado do Google é feita uma vez:
+
+```bash
+PROJECT_ID=vivasaude-back GITHUB_REPO=mismetti/viva-saude-api bash deploy/cloudrun/setup-github-deploy.sh
+```
+
+O workflow troca só a imagem: variáveis, segredos e CORS continuam os do serviço. Para mudá-los, rode o `deploy.sh`.
