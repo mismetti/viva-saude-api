@@ -34,7 +34,8 @@ USER app
 ENV SPRING_PROFILES_ACTIVE=prod \
     SERVER_PORT=8080 \
     TZ=UTC \
-    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom" \
+    DB_PASSWORD=SENHA123
 
 EXPOSE 8080
 
