@@ -7,7 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 
-/** Metadados de um documento clínico. O arquivo fica em {@link DocumentContent}. */
+/** Metadados de um documento clínico. O arquivo fica no armazenamento de documentos (bucket do Cloud Storage em produção). */
 @Entity
 @Table(name = "health_documents")
 @DiscriminatorValue("DOCUMENTO")

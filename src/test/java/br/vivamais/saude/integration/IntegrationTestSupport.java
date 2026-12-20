@@ -32,7 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"app.security.password.bcrypt-strength=4",
                 // Sem internet nos testes: CNES e IBGE desligados (há um teste próprio com clientes falsos).
-                "app.official-data.enabled=false"})
+                "app.official-data.enabled=false",
+                // Arquivos dos documentos numa pasta descartável dentro de target/.
+                "app.documents.local-dir=target/test-documents"})
 @ActiveProfiles("local")
 @Testcontainers(disabledWithoutDocker = true)
 abstract class IntegrationTestSupport {

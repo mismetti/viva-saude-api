@@ -57,7 +57,7 @@ mvn test
 
 - **Testes de unidade** (JUnit 5 + Mockito) rodam sem banco.
 - **Testes de integração** (`ApiIntegrationTest`, `AuthFlowIntegrationTest`, `AuthorizationIntegrationTest`, `HealthRecordIntegrationTest`, `OfficialDataIntegrationTest`) sobem a aplicação inteira contra um PostGIS em container (Testcontainers 2), compartilhando um único contêiner e contexto. Sem Docker disponível, são **pulados automaticamente**.
-- Hoje são 158 testes. `OfficialDataIntegrationTest` usa clientes falsos do CNES e do IBGE, sem rede; os demais rodam com `app.official-data.enabled=false`. Os do prontuário cobrem acesso em todas as categorias, origem e verificação, tipos de medicamento, filtros, paginação e documentos. Os de autenticação e autorização cobrem: cadastro (perfil forçado a PACIENTE, duplicidade, validação de CPF/e-mail/senha), login e bloqueio por tentativas, rotação de refresh token e detecção de reuso, cookie de refresh recusado vindo de origem não autorizada, logout imediato (inclusive em todos os dispositivos), recuperação e troca de senha, tokens forjados ou sem sessão, acesso de paciente a outro paciente, profissional com e sem autorização, gestor e admin sem acesso a dados de paciente, endpoints de admin e indicadores, e ausência de senhas/tokens nas respostas e nos logs.
+- Hoje são 164 testes. `OfficialDataIntegrationTest` usa clientes falsos do CNES e do IBGE, sem rede; os demais rodam com `app.official-data.enabled=false`. Os do prontuário cobrem acesso em todas as categorias, origem e verificação, tipos de medicamento, filtros, paginação e documentos (arquivo no armazenamento e não no banco, migração dos arquivos antigos, emulador do Cloud Storage). Os de autenticação e autorização cobrem: cadastro (perfil forçado a PACIENTE, duplicidade, validação de CPF/e-mail/senha), login e bloqueio por tentativas, rotação de refresh token e detecção de reuso, cookie de refresh recusado vindo de origem não autorizada, logout imediato (inclusive em todos os dispositivos), recuperação e troca de senha, tokens forjados ou sem sessão, acesso de paciente a outro paciente, profissional com e sem autorização, gestor e admin sem acesso a dados de paciente, endpoints de admin e indicadores, e ausência de senhas/tokens nas respostas e nos logs.
 
 ## Arquitetura
 
@@ -210,7 +210,7 @@ Todo registro tem o mesmo formato: `record` (título, data do evento e `provenan
 | Verificação | `NAO_VERIFICADO`, `AGUARDANDO`, `VERIFICADO`. Só profissional autorizado muda, e a origem continua a mesma |
 | Medicamentos | `PRESCRITO`, `DISPENSADO`, `ADMINISTRADO` e `DECLARADO_PACIENTE` são registros distintos. Registro do paciente é sempre declarado (API e gatilho). Dispensado e administrado não têm "em uso" |
 | Vacinas | Só o que foi registrado, com `notice` avisando que ausência de registro não é ausência de vacinação |
-| Textos e arquivos | Listas e linha do tempo não trazem laudo, resumo, observação completa nem arquivo. O arquivo fica em tabela própria e só sai em `/documents/{id}/content` |
+| Textos e arquivos | Listas e linha do tempo não trazem laudo, resumo, observação completa nem arquivo. O arquivo fica fora do banco (bucket do Cloud Storage em produção, pasta `data/documents` em desenvolvimento) e só sai em `/documents/{id}/content` |
 | Correção | Só quem fez o registro, com motivo e a `version` consultada (409 `RECORD_CHANGED` se mudou depois). A versão anterior vai para `health_record_revisions` (somente inserção), a origem não muda e a verificação volta ao estado inicial. O tipo do medicamento e o arquivo de um documento não são corrigíveis: exclua e registre de novo |
 | Exclusão | Lógica e com motivo, só por quem fez o registro. Sai de todas as consultas; o paciente ainda vê em `deleted-health-records` quem excluiu, quando e por quê |
 | Auditoria | Toda escrita e toda leitura por profissional aparecem em "Quem acessou meus dados" |
@@ -316,6 +316,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 - Só o front publica porta (`HTTP_PORT`, padrão 80). O banco fica numa rede interna, sem acesso de fora.
 - Coloque HTTPS na frente, com um proxy ou balanceador que tenha TLS, porque o cookie de refresh exige HTTPS.
 - O perfil `prod` não carrega os dados de demonstração e desliga o Swagger.
+- Os arquivos dos documentos clínicos ficam no volume `documents` (`DOCUMENTS_STORAGE=local`), porque fora do Google Cloud não há bucket. Inclua esse volume no backup, junto com o banco.
 - O front é construído direto do GitHub. Para usar uma pasta local, defina `FRONT_CONTEXT` no `.env.prod`.
 - Cada repositório tem seu próprio `Dockerfile`, e as imagens podem ser construídas separadamente.
 
@@ -357,6 +358,7 @@ PROJECT_ID=<id-do-projeto> CORS_ALLOWED_ORIGINS=https://<site> bash deploy/cloud
 - **Configuração do serviço.** 1 vCPU e 1 GiB de memória. O *startup CPU boost* acelera a subida do Java. Por padrão o serviço tem de 0 a 3 instâncias; com `MIN_INSTANCES=1`, a primeira requisição não espera a API subir, mas isso tem custo.
 - **Porta.** A API usa a porta informada em `PORT` pelo Cloud Run; sem ela, usa 8080.
 - **Cookie de login.** O site fica em outro domínio, então o cookie usa `SameSite=None`. O CORS só aceita o endereço passado em `CORS_ALLOWED_ORIGINS`.
+- **Documentos clínicos.** Os arquivos (PDF, JPEG, PNG) ficam no bucket privado `gs://<projeto>-documentos`, criado pelo script em São Paulo, sem acesso público. O banco guarda só os metadados e o SHA-256, conferido a cada download. A conta do Cloud Run só pode criar e ler arquivos: não apaga nem sobrescreve. Arquivos que ainda estiverem no banco (versões até dez/2026) são copiados para o bucket na subida e só então apagados da tabela antiga.
 - **Front.** Depois do deploy, coloque a URL do serviço (`https://viva-saude-api-....run.app`) em `VITE_API_URL`, no `.env.hostgator` do front, e rode `npm run build:hostgator`.
 
 ### Deploy automático pelo GitHub

@@ -22,7 +22,10 @@ RUN mvn -B -q -DskipTests package \
 FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 
-RUN addgroup -S app && adduser -S -G app -H app
+# /data/documents: pasta dos documentos quando DOCUMENTS_STORAGE=local (Docker próprio, com volume).
+# No Cloud Run os documentos vão para o bucket.
+RUN addgroup -S app && adduser -S -G app -H app \
+ && mkdir -p /data/documents && chown app:app /data/documents
 
 # Camadas da menos para a mais alterada (melhor reaproveitamento no pull).
 COPY --from=build --chown=app:app /build/extracted/dependencies/ ./
@@ -36,8 +39,7 @@ USER app
 # como variável de ambiente ela teria prioridade sobre PORT.
 ENV SPRING_PROFILES_ACTIVE=prod \
     TZ=UTC \
-    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom" \
-    DB_PASSWORD=SENHA123
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
 
 EXPOSE 8080
 

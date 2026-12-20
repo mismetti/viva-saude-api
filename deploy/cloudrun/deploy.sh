@@ -15,13 +15,14 @@ REGION="${REGION:-southamerica-east1}"     # São Paulo, perto do Neon (sa-east-
 SERVICE="${SERVICE:-viva-saude-api}"
 MIN_INSTANCES="${MIN_INSTANCES:-0}"         # 1 = sem espera na primeira requisição (tem custo)
 MAX_INSTANCES="${MAX_INSTANCES:-3}"
+DOCUMENTS_BUCKET="${DOCUMENTS_BUCKET:-${PROJECT_ID}-documentos}"   # arquivos dos documentos clínicos
 
 cd "$(dirname "$0")/../.."
 G="gcloud --project=$PROJECT_ID --quiet"
 
 echo "==> Ativando as APIs necessárias em $PROJECT_ID"
 $G services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
-  secretmanager.googleapis.com >/dev/null
+  secretmanager.googleapis.com storage.googleapis.com >/dev/null
 
 # Cria o segredo só se ele ainda não existir. Valor lido do stdin, nunca como argumento.
 ensure_secret() {
@@ -60,6 +61,16 @@ done
 $G projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$RUN_SA" \
   --role=roles/run.builder --condition=None >/dev/null
 
+echo "==> Bucket privado dos documentos clínicos: gs://$DOCUMENTS_BUCKET"
+$G storage buckets describe "gs://$DOCUMENTS_BUCKET" >/dev/null 2>&1 \
+  || $G storage buckets create "gs://$DOCUMENTS_BUCKET" --location "$REGION" \
+       --uniform-bucket-level-access --public-access-prevention >/dev/null
+# A API só cria e lê arquivos: não pode apagar nem sobrescrever (correção muda só metadados).
+for role in roles/storage.objectCreator roles/storage.objectViewer; do
+  $G storage buckets add-iam-policy-binding "gs://$DOCUMENTS_BUCKET" --member="serviceAccount:$RUN_SA" \
+    --role="$role" >/dev/null
+done
+
 echo "==> Build (Cloud Build, a partir do Dockerfile) e deploy em $REGION"
 # "^@^" troca o separador das variáveis para @, porque CORS_ALLOWED_ORIGINS pode ter vírgulas.
 $G run deploy "$SERVICE" \
@@ -71,7 +82,7 @@ $G run deploy "$SERVICE" \
   --cpu-boost \
   --min-instances "$MIN_INSTANCES" --max-instances "$MAX_INSTANCES" \
   --concurrency 80 --timeout 60 \
-  --set-env-vars "^@^SPRING_PROFILES_ACTIVE=prod@CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS}@REFRESH_COOKIE_SAME_SITE=None@SERVER_FORWARD_HEADERS_STRATEGY=native@DB_POOL_SIZE=5" \
+  --set-env-vars "^@^SPRING_PROFILES_ACTIVE=prod@CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS}@REFRESH_COOKIE_SAME_SITE=None@SERVER_FORWARD_HEADERS_STRATEGY=native@DB_POOL_SIZE=5@DOCUMENTS_BUCKET=${DOCUMENTS_BUCKET}" \
   --set-secrets "DB_URL=vs-db-url:latest,DB_USERNAME=vs-db-username:latest,DB_PASSWORD=vs-db-password:latest,JWT_SECRET=vs-jwt-secret:latest,AUDIT_IP_PEPPER=vs-audit-pepper:latest"
 
 URL="$($G run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"

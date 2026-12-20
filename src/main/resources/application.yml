@@ -122,6 +122,12 @@ app:
     timeout: ${OFFICIAL_DATA_TIMEOUT:PT20S}
     max-concurrent-calls: ${CNES_MAX_CONCURRENT_CALLS:6}
     nearby-municipalities: ${CNES_NEARBY_MUNICIPALITIES:6}
+  documents:
+    # Arquivos dos documentos clínicos: "local" (pasta no disco) ou "gcs" (bucket do Google Cloud Storage).
+    # O banco guarda só os metadados. Em produção o padrão é gcs (veja o perfil prod).
+    storage: ${DOCUMENTS_STORAGE:local}
+    bucket: ${DOCUMENTS_BUCKET:}
+    local-dir: ${DOCUMENTS_DIR:data/documents}
 
 ---
 # Perfil local: dados de demonstração (usuários e unidades fictícias).
@@ -156,3 +162,9 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+app:
+  documents:
+    # O disco do Cloud Run é temporário: em produção os arquivos vão para o bucket.
+    # Instalação com Docker próprio: DOCUMENTS_STORAGE=local e um volume em DOCUMENTS_DIR.
+    storage: ${DOCUMENTS_STORAGE:gcs}

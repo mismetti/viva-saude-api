@@ -6,3 +6,5 @@ target/
 .vscode/
 .DS_Store
 .env.prod
+# Arquivos de documentos do armazenamento local (desenvolvimento)
+data/

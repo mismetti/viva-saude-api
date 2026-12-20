@@ -44,6 +44,11 @@ services:
       SERVER_FORWARD_HEADERS_STRATEGY: native
       OFFICIAL_DATA_ENABLED: ${OFFICIAL_DATA_ENABLED:-true}
       PRIVACY_MIN_GROUP_SIZE: ${PRIVACY_MIN_GROUP_SIZE:-10}
+      # Arquivos dos documentos clínicos num volume (fora do Google Cloud não há bucket).
+      DOCUMENTS_STORAGE: local
+      DOCUMENTS_DIR: /data/documents
+    volumes:
+      - documents:/data/documents
     networks: [backend, frontend]
 
   front:
@@ -69,3 +74,4 @@ networks:
 
 volumes:
   pgdata:
+  documents:

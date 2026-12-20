@@ -8,18 +8,19 @@ import br.vivamais.saude.modules.healthrecord.dto.HealthRecordDtos.HealthRecordR
 import br.vivamais.saude.modules.healthrecord.dto.HealthRecordDtos.HistoryPage;
 import br.vivamais.saude.modules.healthrecord.dto.HealthRecordDtos.RecordFilter;
 import br.vivamais.saude.modules.healthrecord.entity.ClinicalDocument;
-import br.vivamais.saude.modules.healthrecord.entity.DocumentContent;
 import br.vivamais.saude.modules.healthrecord.entity.DocumentType;
 import br.vivamais.saude.modules.healthrecord.entity.RecordCategory;
 import br.vivamais.saude.modules.healthrecord.entity.RecordInit;
 import br.vivamais.saude.modules.healthrecord.mapper.RecordHeaderMapper;
 import br.vivamais.saude.modules.healthrecord.repository.ClinicalDocumentRepository;
-import br.vivamais.saude.modules.healthrecord.repository.DocumentContentRepository;
 import br.vivamais.saude.modules.healthrecord.repository.RecordSpecs;
+import br.vivamais.saude.modules.healthrecord.storage.DocumentStorage;
 import br.vivamais.saude.modules.privacy.entity.AuditAction;
 import br.vivamais.saude.shared.exception.Exceptions.BusinessRuleException;
 import br.vivamais.saude.shared.exception.Exceptions.NotFoundException;
 import br.vivamais.saude.shared.security.CurrentUser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,19 +29,24 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
 
-/** Documentos clínicos. Listas e consulta individual devolvem só metadados; o arquivo sai apenas em {@link #download}. */
+/**
+ * Documentos clínicos. Listas e consulta individual devolvem só metadados; o arquivo sai apenas em {@link #download}.
+ * O arquivo fica no {@link DocumentStorage} (bucket do Cloud Storage em produção), nunca no banco.
+ */
 @Service
 public class DocumentService extends CategoryRecordService<ClinicalDocument, DocumentDetails> {
 
     public static final int MAX_BYTES = 10 * 1024 * 1024;
     private static final int MAX_NAME = 160;
 
-    private final DocumentContentRepository contents;
+    private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
 
-    public DocumentService(ClinicalDocumentRepository repository, DocumentContentRepository contents, RecordSupport support,
+    private final DocumentStorage storage;
+
+    public DocumentService(ClinicalDocumentRepository repository, DocumentStorage storage, RecordSupport support,
                            RecordHeaderMapper headers, RevisionHistory history) {
         super(RecordCategory.DOCUMENTO, repository, support, headers, history);
-        this.contents = contents;
+        this.storage = storage;
     }
 
     public record DocumentFile(String fileName, String contentType, byte[] content) {
@@ -63,7 +69,8 @@ public class DocumentService extends CategoryRecordService<ClinicalDocument, Doc
         ClinicalDocument document = build(init, new DocumentDetails(request.details().type(), safeName(fileName),
                 detectType(content), content.length, sha256(content)));
         HealthRecordResponse<DocumentDetails> response = save(user, document);
-        contents.save(new DocumentContent(document.getId(), content));
+        // Por último, ainda dentro da transação: se o envio do arquivo falhar, o registro não é gravado.
+        storage.put(DocumentStorage.keyOf(patientId, document.getId()), content, document.getContentType());
         return response;
     }
 
@@ -80,7 +87,12 @@ public class DocumentService extends CategoryRecordService<ClinicalDocument, Doc
     public DocumentFile download(CurrentUser user, UUID patientId, UUID id) {
         support.requireAccess(user, patientId, AuditAction.READ_HEALTH_DOCUMENT);
         ClinicalDocument document = load(patientId, id);
-        byte[] content = contents.findById(id).orElseThrow(() -> new NotFoundException("Arquivo")).getContent();
+        byte[] content = storage.get(DocumentStorage.keyOf(patientId, id)).orElseThrow(() -> new NotFoundException("Arquivo"));
+        if (!document.getSha256().equals(sha256(content))) {
+            // O arquivo guardado não é o que foi enviado: melhor não entregar do que entregar errado.
+            log.error("Arquivo do documento {} não confere com o SHA-256 registrado", id);
+            throw new IllegalStateException("Arquivo do documento " + id + " não confere com o SHA-256 registrado");
+        }
         support.auditRead(user, patientId, AuditAction.READ_HEALTH_DOCUMENT, id.toString());
         return new DocumentFile(document.getFileName(), document.getContentType(), content);
     }

@@ -3,6 +3,9 @@ package br.vivamais.saude.integration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import br.vivamais.saude.modules.healthrecord.storage.DocumentStorage;
+import br.vivamais.saude.modules.healthrecord.storage.LegacyDocumentMigration;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessException;
@@ -639,6 +642,44 @@ class HealthRecordIntegrationTest extends IntegrationTestSupport {
         assertThat(file.headers().firstValue("Content-Disposition").orElse("")).startsWith("attachment");
         assertThat(raw(download.copy(), login(JOAO, DEMO_PASSWORD).accessToken()).statusCode()).isEqualTo(403);
         assertThat(get("/api/v1/privacy/me/access-log", patient).data().toString()).contains("READ_HEALTH_DOCUMENT");
+    }
+
+    @Autowired DocumentStorage storage;
+    @Autowired LegacyDocumentMigration legacyMigration;
+
+    @Test
+    void documentFileGoesToStorageNotToTheDatabase() throws Exception {
+        byte[] pdf = "%PDF-1.4 NO-ARMAZENAMENTO".getBytes(StandardCharsets.UTF_8);
+        HttpResponse<byte[]> up = upload(patient, json.writeValueAsString(body("Exame", "2026-03-01", Map.of(), Map.of("type", "EXAME"))), "e.pdf", pdf);
+        assertThat(up.statusCode()).isEqualTo(201);
+        UUID id = UUID.fromString(json.readTree(new String(up.body(), StandardCharsets.UTF_8)).path("data").path("record").path("id").asString());
+
+        assertThat(storage.get(DocumentStorage.keyOf(UUID.fromString(patientId), id))).hasValueSatisfying(c -> assertThat(c).isEqualTo(pdf));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM health_document_contents WHERE document_id = ?", Long.class, id)).isZero();
+    }
+
+    @Test
+    void filesStillInTheDatabaseAreMovedToStorage() throws Exception {
+        byte[] original = "%PDF-1.4 ANTIGO-NO-BANCO".getBytes(StandardCharsets.UTF_8);
+        HttpResponse<byte[]> up = upload(patient, json.writeValueAsString(body("Laudo antigo", "2026-03-01", Map.of(), Map.of("type", "LAUDO"))), "antigo.pdf", original);
+        UUID id = UUID.fromString(json.readTree(new String(up.body(), StandardCharsets.UTF_8)).path("data").path("record").path("id").asString());
+        // Simula um documento da versão anterior: metadados de outro registro, arquivo só no banco.
+        UUID legacyId = UUID.randomUUID();
+        jdbc.execute("""
+                CREATE TEMP TABLE r AS SELECT * FROM health_records WHERE id = '%1$s';
+                CREATE TEMP TABLE d AS SELECT * FROM health_documents WHERE id = '%1$s';
+                UPDATE r SET id = '%2$s'; UPDATE d SET id = '%2$s';
+                INSERT INTO health_records SELECT * FROM r; INSERT INTO health_documents SELECT * FROM d;
+                DROP TABLE r; DROP TABLE d;""".formatted(id, legacyId));
+        jdbc.update("INSERT INTO health_document_contents (document_id, content) VALUES (?, ?)", legacyId, original);
+        String key = DocumentStorage.keyOf(UUID.fromString(patientId), legacyId);
+        assertThat(storage.get(key)).isEmpty();
+
+        legacyMigration.run(null);
+        legacyMigration.run(null); // repetir não muda nada
+
+        assertThat(storage.get(key)).hasValueSatisfying(c -> assertThat(c).isEqualTo(original));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM health_document_contents", Long.class)).isZero();
     }
 
     @Test
