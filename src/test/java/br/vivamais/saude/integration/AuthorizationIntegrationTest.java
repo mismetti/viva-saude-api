@@ -118,8 +118,9 @@ class AuthorizationIntegrationTest extends IntegrationTestSupport {
 
         assertThat(get("/api/v1/patients/" + JOAO_ID + "/summary", pauloToken).status()).isEqualTo(403);
 
+        // Quem concede o acesso é a gestão; a administração só cria a conta.
         Res grant = post("/api/v1/care-access", Map.of("patientId", JOAO_ID, "professionalId", paulo,
-                "reason", "Consulta na UBS"), admin, null);
+                "reason", "Consulta na UBS"), login(ROBERTO, DEMO_PASSWORD).accessToken(), null);
         assertThat(grant.status()).as(grant.raw()).isEqualTo(201);
         assertThat(get("/api/v1/patients/" + JOAO_ID + "/summary", pauloToken).status()).isEqualTo(200);
 

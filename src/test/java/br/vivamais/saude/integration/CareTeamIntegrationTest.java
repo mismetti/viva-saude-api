@@ -15,16 +15,17 @@ class CareTeamIntegrationTest extends IntegrationTestSupport {
     static final String CARLOS_ID = "77777777-7777-7777-7777-777777777777";
 
     @Test
-    void onlyManagerAndAdminSeeTheCareTeam() throws Exception {
-        for (String email : new String[]{MARINA, ANA}) {
+    void onlyManagerSeesTheCareTeam() throws Exception {
+        // A administração vê só estatísticas agregadas: nenhuma lista de pacientes.
+        for (String email : new String[]{MARINA, ANA, CAMILA}) {
             String token = login(email, DEMO_PASSWORD).accessToken();
             assertThat(get("/api/v1/care-access/patients", token).status()).as(email).isEqualTo(403);
             assertThat(get("/api/v1/care-access/professionals", token).status()).as(email).isEqualTo(403);
             assertThat(post("/api/v1/care-access/transfers", transfer(MARINA_ID, ANA_ID, CARLOS_ID), token, null)
                     .status()).as(email).isEqualTo(403);
         }
-        assertThat(get("/api/v1/care-access/patients", login(CAMILA, DEMO_PASSWORD).accessToken()).status())
-                .isEqualTo(200);
+        assertThat(post("/api/v1/care-access", Map.of("patientId", MARINA_ID, "professionalId", CARLOS_ID, "reason", "x"),
+                login(CAMILA, DEMO_PASSWORD).accessToken(), null).status()).as("admin não concede acesso").isEqualTo(403);
 
         Res list = get("/api/v1/care-access/patients?search=marina", login(ROBERTO, DEMO_PASSWORD).accessToken());
         assertThat(list.status()).as(list.raw()).isEqualTo(200);

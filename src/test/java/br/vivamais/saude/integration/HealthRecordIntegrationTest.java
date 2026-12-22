@@ -45,7 +45,7 @@ class HealthRecordIntegrationTest extends IntegrationTestSupport {
         patient = s.accessToken();
         ana = login(ANA, DEMO_PASSWORD).accessToken();
         Res grant = post("/api/v1/care-access", Map.of("patientId", patientId, "professionalId", ANA_ID, "reason", "Teste"),
-                login(CAMILA, DEMO_PASSWORD).accessToken(), null);
+                login(ROBERTO, DEMO_PASSWORD).accessToken(), null);
         assertThat(grant.status()).as(grant.raw()).isEqualTo(201);
     }
 

@@ -27,7 +27,8 @@ public enum Role {
     PACIENTE(EnumSet.of(PATIENT_DATA_SELF)),
     PROFISSIONAL_SAUDE(EnumSet.of(PATIENT_DATA_AUTHORIZED, HEALTH_INDICATORS_READ)),
     GESTOR(EnumSet.of(INDICATORS_READ, HEALTH_INDICATORS_READ, CARE_ACCESS_MANAGE, PATIENT_REGISTRATION_MANAGE)),
-    ADMIN(EnumSet.of(USERS_MANAGE, CARE_ACCESS_MANAGE, SETTINGS_READ, INDICATORS_READ, HEALTH_INDICATORS_READ));
+    // Administração: contas, configurações e estatísticas agregadas. Não vê nem gerencia pacientes.
+    ADMIN(EnumSet.of(USERS_MANAGE, SETTINGS_READ, INDICATORS_READ, HEALTH_INDICATORS_READ));
 
     private final Set<Permission> permissions;
 

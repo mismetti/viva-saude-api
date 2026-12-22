@@ -184,7 +184,7 @@ As permissões são derivadas do perfil **no servidor** (`Role` → `Permission`
 | PACIENTE | `PATIENT_DATA_SELF` | Ver e editar só os próprios dados; ver e revogar quem tem acesso a eles |
 | PROFISSIONAL_SAUDE | `PATIENT_DATA_AUTHORIZED`, `HEALTH_INDICATORS_READ` | Ver dados de pacientes com **autorização de atendimento ativa** (`care_access_grants`); ver as estatísticas de saúde anonimizadas |
 | GESTOR | `INDICATORS_READ`, `HEALTH_INDICATORS_READ`, `CARE_ACCESS_MANAGE`, `PATIENT_REGISTRATION_MANAGE` | Indicadores agregados (com supressão de grupos pequenos). Ver os pacientes ativos (só nome e idade) e quem os atende, e transferir o atendimento entre profissionais. Atualizar telefone, endereço, contato de emergência e unidade de referência do paciente (com motivo; a leitura e a alteração aparecem para o paciente). **Não** lê dados de saúde nem CPF, CNS ou e-mail |
-| ADMIN | `USERS_MANAGE`, `CARE_ACCESS_MANAGE`, `SETTINGS_READ`, `INDICATORS_READ`, `HEALTH_INDICATORS_READ` | Contas, perfis, autorizações e configurações. **Não** lê dados de saúde individuais |
+| ADMIN | `USERS_MANAGE`, `SETTINGS_READ`, `INDICATORS_READ`, `HEALTH_INDICATORS_READ` | Contas, perfis, configurações e estatísticas agregadas. **Não** vê a lista de pacientes nem quem os atende, não concede nem transfere acesso e não lê dados de saúde individuais |
 
 Autorização em três camadas: regra por URL no `SecurityConfig`, `@PreAuthorize` em cada endpoint, e `PatientAccessPolicy` nos serviços. **O id de paciente que vem do frontend nunca prova nada**: ele só diz qual paciente se quer ver; a política decide a partir do usuário do token e do banco. Negativas respondem 403 `PATIENT_ACCESS_DENIED` com a mesma mensagem exista ou não o paciente, e ficam na auditoria. Todo módulo futuro de dados de saúde deve chamar `PatientAccessPolicy.requireAccess(usuarioDoToken, patientId, ação)`.
 
@@ -256,12 +256,12 @@ Documentação completa e testável no Swagger (`/swagger-ui.html`, botão **Aut
 | GET | `/api/v1/patients/{id ou me}/documents/{recordId}/content` | idem histórico (download) |
 | GET | `/api/v1/patients` | PROFISSIONAL_SAUDE (seus pacientes autorizados) |
 | GET | `/api/v1/care-access/me` | PACIENTE · PROFISSIONAL_SAUDE |
-| POST | `/api/v1/care-access` | GESTOR · ADMIN |
-| DELETE | `/api/v1/care-access/{grantId}` | GESTOR · ADMIN · PACIENTE dono da autorização |
-| GET | `/api/v1/care-access/patients?search=&page=&size=` | GESTOR · ADMIN (pacientes ativos, nome e idade, e quem os atende) |
+| POST | `/api/v1/care-access` | GESTOR |
+| DELETE | `/api/v1/care-access/{grantId}` | GESTOR · PACIENTE dono da autorização |
+| GET | `/api/v1/care-access/patients?search=&page=&size=` | GESTOR (pacientes ativos, nome e idade, e quem os atende) |
 | GET · PUT | `/api/v1/care-access/patients/{id}/registration` | GESTOR (dados de contato e unidade de referência do paciente; PUT exige motivo e `expectedUpdatedAt`) |
-| GET | `/api/v1/care-access/professionals` | GESTOR · ADMIN (profissionais ativos e quantos pacientes atendem) |
-| POST | `/api/v1/care-access/transfers` | GESTOR · ADMIN (encerra a autorização do profissional de origem, se houver, e abre uma para o de destino, numa só transação) |
+| GET | `/api/v1/care-access/professionals` | GESTOR (profissionais ativos e quantos pacientes atendem) |
+| POST | `/api/v1/care-access/transfers` | GESTOR (encerra a autorização do profissional de origem, se houver, e abre uma para o de destino, numa só transação) |
 | GET | `/api/v1/indicators/users` | GESTOR · ADMIN |
 | GET | `/api/v1/indicators/health?months=&municipality=&category=` | PROFISSIONAL_SAUDE · GESTOR · ADMIN (só agregados anonimizados) |
 | GET · POST | `/api/v1/admin/users` | ADMIN |

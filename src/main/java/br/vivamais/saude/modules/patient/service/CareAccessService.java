@@ -66,13 +66,13 @@ public class CareAccessService {
         return toResponse(g, patient, professional, now);
     }
 
-    /** ADMIN revoga qualquer autorização; o paciente, só as que são sobre ele. */
+    /** A gestão revoga qualquer autorização; o paciente, só as que são sobre ele. */
     @Transactional
     public CareAccessGrantResponse revoke(CurrentUser user, UUID grantId) {
         CareAccessGrant g = grants.findById(grantId).orElseThrow(() -> new NotFoundException("Autorização"));
-        boolean isAdmin = user.has(br.vivamais.saude.modules.auth.entity.Permission.CARE_ACCESS_MANAGE);
+        boolean isManager = user.has(br.vivamais.saude.modules.auth.entity.Permission.CARE_ACCESS_MANAGE);
         boolean isOwner = user.is(Role.PACIENTE) && user.id().equals(g.getPatientId());
-        if (!isAdmin && !isOwner) {
+        if (!isManager && !isOwner) {
             // Mesma resposta de "não existe" para não revelar autorizações de outros pacientes.
             throw new NotFoundException("Autorização");
         }
