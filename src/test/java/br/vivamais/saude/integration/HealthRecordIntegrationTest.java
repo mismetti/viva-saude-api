@@ -675,8 +675,8 @@ class HealthRecordIntegrationTest extends IntegrationTestSupport {
         String key = DocumentStorage.keyOf(UUID.fromString(patientId), legacyId);
         assertThat(storage.get(key)).isEmpty();
 
-        legacyMigration.run(null);
-        legacyMigration.run(null); // repetir não muda nada
+        legacyMigration.migrate();
+        legacyMigration.migrate(); // repetir não muda nada
 
         assertThat(storage.get(key)).hasValueSatisfying(c -> assertThat(c).isEqualTo(original));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM health_document_contents", Long.class)).isZero();

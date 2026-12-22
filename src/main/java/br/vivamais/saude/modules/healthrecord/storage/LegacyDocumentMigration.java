@@ -2,8 +2,7 @@ package br.vivamais.saude.modules.healthrecord.storage;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -20,9 +19,11 @@ import java.util.UUID;
  * Até dez/2026 os arquivos ficavam no Postgres (tabela health_document_contents). Na subida, cada
  * arquivo que ainda estiver lá é copiado para o armazenamento atual, conferido pelo SHA-256 e só
  * então apagado do banco. Pode rodar em várias instâncias ao mesmo tempo e ser repetido sem efeito.
+ * <p>Roda antes de o servidor web aceitar conexões: no Cloud Run a CPU só fica liberada durante a subida
+ * e as requisições, e depois disso a cópia ficaria muito lenta.</p>
  */
 @Component
-public class LegacyDocumentMigration implements ApplicationRunner {
+public class LegacyDocumentMigration implements SmartInitializingSingleton {
 
     private static final Logger log = LoggerFactory.getLogger(LegacyDocumentMigration.class);
 
@@ -35,7 +36,11 @@ public class LegacyDocumentMigration implements ApplicationRunner {
     }
 
     @Override
-    public void run(ApplicationArguments args) {
+    public void afterSingletonsInstantiated() {
+        migrate();
+    }
+
+    public void migrate() {
         Boolean exists = jdbc.queryForObject("SELECT to_regclass('health_document_contents') IS NOT NULL", Boolean.class);
         if (!Boolean.TRUE.equals(exists)) {
             return;
