@@ -320,26 +320,9 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 - O front é construído direto do GitHub. Para usar uma pasta local, defina `FRONT_CONTEXT` no `.env.prod`.
 - Cada repositório tem seu próprio `Dockerfile`, e as imagens podem ser construídas separadamente.
 
-## Produção no Fly.io (API) + HostGator (front)
-
-O `fly.toml` define a região `gru` (São Paulo, perto do Neon), uma máquina sempre ligada e a verificação de saúde em `/actuator/health`. Como o front fica em outro domínio, o cookie de login usa `SameSite=None`. Mesmo assim, outro site não consegue usar esse cookie, porque o CORS recusa qualquer origem fora de `CORS_ALLOWED_ORIGINS`; há teste para isso.
-
-Os segredos ficam só no Fly:
-
-```bash
-fly secrets set \
-  DB_URL="jdbc:postgresql://<host-direto-do-neon>/vivasaude?sslmode=require" \
-  DB_USERNAME="neondb_owner" DB_PASSWORD="<senha>" \
-  JWT_SECRET="$(openssl rand -base64 48)" AUDIT_IP_PEPPER="$(openssl rand -base64 48)" \
-  CORS_ALLOWED_ORIGINS="https://<site-na-hostgator>"
-fly deploy
-```
-
-- O `DB_URL` começa com `jdbc:` e não leva usuário nem senha.
-- Use o host **sem** `-pooler`, porque o Flyway trava a tabela de histórico durante a migração.
-- Prefira um domínio próprio para a API (`fly certs add api.seudominio.com.br`), no mesmo domínio do site. Assim dá para voltar a `REFRESH_COOKIE_SAME_SITE=Strict`, e o login também se mantém em navegadores que bloqueiam cookies entre domínios, como o Safari.
-
 ## Produção no Google Cloud Run
+
+Hospedagem atual: a API no **Google Cloud Run**, os arquivos dos documentos no **Google Cloud Storage**, o banco no **Neon** (PostgreSQL com PostGIS) e o site na **HostGator**.
 
 O script `deploy/cloudrun/deploy.sh` faz o deploy completo:
 - constrói a imagem pelo `Dockerfile`, no Cloud Build;
@@ -353,11 +336,11 @@ git clone https://github.com/mismetti/viva-saude-api.git && cd viva-saude-api
 PROJECT_ID=<id-do-projeto> CORS_ALLOWED_ORIGINS=https://<site> bash deploy/cloudrun/deploy.sh
 ```
 
-- **Primeira execução.** O script pergunta `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` e guarda os três no Secret Manager. O `JWT_SECRET` e o `AUDIT_IP_PEPPER` são gerados automaticamente. Nada fica em arquivo nem no histórico do terminal.
+- **Primeira execução.** O script pergunta `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` e guarda os três no Secret Manager. O `DB_URL` começa com `jdbc:`, não leva usuário nem senha e usa o host do Neon **sem** `-pooler`, porque o Flyway trava a tabela de histórico durante a migração. O `JWT_SECRET` e o `AUDIT_IP_PEPPER` são gerados automaticamente. Nada fica em arquivo nem no histórico do terminal.
 - **Próximas execuções.** O script reaproveita os segredos e só publica a versão nova. Para trocar um segredo: `gcloud secrets versions add vs-db-password --data-file=-`.
 - **Configuração do serviço.** 1 vCPU e 1 GiB de memória. O *startup CPU boost* acelera a subida do Java. Por padrão o serviço tem de 0 a 3 instâncias; com `MIN_INSTANCES=1`, a primeira requisição não espera a API subir, mas isso tem custo.
 - **Porta.** A API usa a porta informada em `PORT` pelo Cloud Run; sem ela, usa 8080.
-- **Cookie de login.** O site fica em outro domínio, então o cookie usa `SameSite=None`. O CORS só aceita o endereço passado em `CORS_ALLOWED_ORIGINS`.
+- **Cookie de login.** O site fica em outro domínio, então o cookie usa `SameSite=None`. Mesmo assim, outro site não consegue usar esse cookie, porque o CORS recusa qualquer origem fora de `CORS_ALLOWED_ORIGINS`; há teste para isso. Com um domínio próprio para a API no mesmo domínio do site (ex.: `api.seudominio.com.br`), dá para voltar a `REFRESH_COOKIE_SAME_SITE=Strict`, e o login também se mantém em navegadores que bloqueiam cookies entre domínios, como o Safari.
 - **Documentos clínicos.** Os arquivos (PDF, JPEG, PNG) ficam no bucket privado `gs://<projeto>-documentos`, criado pelo script em São Paulo, sem acesso público. O banco guarda só os metadados e o SHA-256, conferido a cada download. A conta do Cloud Run só pode criar e ler arquivos: não apaga nem sobrescreve. Arquivos que ainda estiverem no banco (versões até dez/2026) são copiados para o bucket na subida e só então apagados da tabela antiga.
 - **Front.** Depois do deploy, coloque a URL do serviço (`https://viva-saude-api-....run.app`) em `VITE_API_URL`, no `.env.hostgator` do front, e rode `npm run build:hostgator`.
 

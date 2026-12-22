@@ -11,5 +11,4 @@ target/
 .vscode/
 *.log
 docker-compose*.yml
-fly.toml
 data/

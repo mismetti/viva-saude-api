@@ -92,7 +92,7 @@ app:
       cookie-path: /api/v1/auth
       cookie-secure: ${REFRESH_COOKIE_SECURE:true}
       # Strict: front e API no mesmo site (ex.: app.x.gov.br + api.x.gov.br, ou atrás do mesmo nginx).
-      # None: front e API em domínios diferentes (ex.: HostGator + fly.dev). Exige cookie Secure (HTTPS);
+      # None: front e API em domínios diferentes (ex.: HostGator + Cloud Run). Exige cookie Secure (HTTPS);
       # quem protege é o CORS, que recusa qualquer origem fora de CORS_ALLOWED_ORIGINS.
       cookie-same-site: ${REFRESH_COOKIE_SAME_SITE:Strict}
     login:
